@@ -16,6 +16,10 @@ const http       = require('http');
 const express    = require('express');
 const { Server } = require('socket.io');
 
+const { loadConfig }         = require('./config');
+const { createAccountStore } = require('./accounts');
+const { createAuthRouter, sessionFromRequest } = require('./auth');
+
 const {
     ITEMS, MAX_LEVEL, CLASSES, SKILLS, QUESTS, QUEST_CHAIN, ROOMS,
     MONSTER_TEMPLATES, MONSTER_SPAWNS, SUMMON_POINTS,
@@ -27,6 +31,17 @@ const {
     xpToNextLevel,
     sanitise, publicPlayer,
 } = require('./utils');
+
+// ─── Config & Accounts ─────────────────────────────────────────────────────────
+
+let config;
+try {
+    config = loadConfig(process.env);
+} catch (err) {
+    console.error(`[CONFIG] ${err.message}. See .env.example and the README.`);
+    process.exit(1);
+}
+const accounts = createAccountStore(path.join(__dirname, '..', 'data', 'accounts.json'));
 
 // ─── App & HTTP Server ─────────────────────────────────────────────────────────
 
@@ -47,6 +62,8 @@ app.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
 });
+
+app.use(createAuthRouter({ config, accounts, onLogout: disconnectAccount }));
 
 // Serve the client from /public
 app.use(express.static(path.join(__dirname, '..', 'public'), { etag: false, lastModified: false }));
@@ -232,6 +249,25 @@ function broadcastEquipment(player) {
 function starterEquipment(cls) {
     const gear = CLASSES[cls].starterGear ?? {};
     return Object.fromEntries(EQUIP_SLOTS.map(slot => [slot, gear[slot] ? { ...ITEMS[gear[slot]] } : null]));
+}
+
+/** The part of a player that is kept on the account between visits. */
+function heroSnapshot(player) {
+    const { name, class: cls, color, level, xp, gold, maxHp, maxMp,
+        inventory, equipment, quest, completedQuests } = player;
+    return { name, class: cls, color, level, xp, gold, maxHp, maxMp,
+        inventory, equipment, quest, completedQuests };
+}
+
+function restoreHero(player, hero) {
+    Object.assign(player, heroSnapshot({ ...player, ...hero }));
+    player.xpToLevel = xpToNextLevel(player.level);
+    player.hp = player.maxHp;
+    player.mp = player.maxMp;
+}
+
+function saveHero(player) {
+    if (player.accountKey) accounts.setHero(player.accountKey, heroSnapshot(player));
 }
 
 /** Tell everyone in the room about a player's HP. */
@@ -985,10 +1021,31 @@ setInterval(() => {
     }
 }, 3000);
 
+// nodemon restarts skip the disconnect handler, so heroes are also saved every 30 s
+setInterval(() => {
+    for (const player of players.values()) saveHero(player);
+}, 30000);
+
 // ─── Socket.IO Connection ──────────────────────────────────────────────────────
+
+// Only signed-in browsers get a socket
+io.use((socket, next) => {
+    const user = sessionFromRequest(config.sessionSecret, socket.handshake.headers.cookie);
+    if (!user) return next(new Error('not signed in'));
+    socket.data.user = user;
+    next();
+});
+
+/** Close every socket of an account (sign-out, or the same account joining twice). */
+function disconnectAccount(key, exceptId = null) {
+    for (const s of io.sockets.sockets.values()) {
+        if (s.data.user?.key === key && s.id !== exceptId) s.disconnect(true);
+    }
+}
 
 io.on('connection', (socket) => {
     console.log(`[CONNECT] ${socket.id}`);
+    const accountKey = socket.data.user.key;
 
     // Tell the client which server build it is talking to
     socket.emit('server:hello', { buildId: BUILD_ID, time: Date.now() });
@@ -997,9 +1054,13 @@ io.on('connection', (socket) => {
     socket.on('player:join', ({ name, characterClass, color } = {}) => {
         if (players.has(socket.id)) return;   // ignore duplicate joins
 
-        const safeName  = sanitise(name, 20) || 'Adventurer';
-        const cls       = CLASSES[characterClass] ? characterClass : 'warrior';
-        const safeColor = /^#[0-9A-Fa-f]{3,6}$/.test(color) ? color : '#4fc3f7';
+        // One live hero per account: an older tab of the same account is closed
+        disconnectAccount(accountKey, socket.id);
+
+        const saved     = accounts.get(accountKey)?.hero;
+        const safeName  = saved?.name ?? (sanitise(name, 20) || 'Adventurer');
+        const cls       = saved?.class ?? (CLASSES[characterClass] ? characterClass : 'warrior');
+        const safeColor = saved?.color ?? (/^#[0-9A-Fa-f]{3,6}$/.test(color) ? color : '#4fc3f7');
         const classData = CLASSES[cls];
         const spawnRoom = ROOMS['etheryn-town'];
 
@@ -1041,7 +1102,11 @@ io.on('connection', (socket) => {
             duelAccepted:    false,
         };
 
+        if (saved) restoreHero(player, saved);
+        player.accountKey = accountKey;
+
         players.set(socket.id, player);
+        saveHero(player);
         socket.join(spawnRoom.id);
 
         // Send full state to the joining player, announce to the room
@@ -1543,6 +1608,7 @@ io.on('connection', (socket) => {
             if (opponent) endDuel(opponent, player, 'forfeit');
         }
         clearTimeout(player.downedTimer);
+        saveHero(player);
 
         io.to(player.room).emit('player:left', { playerId: socket.id });
         console.log(`[DISCONNECT] ${player.name} left ${player.room}`);

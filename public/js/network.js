@@ -96,8 +96,8 @@ class NetworkManager {
         /** @type {number} serverClock − localClock (ms), so timers work across laptops */
         this.clockOffset = 0;
 
-        // Automatically connect as soon as the instance is created.
-        this._connect();
+        // The socket opens in connect(), once the player is signed in
+        this.socket = null;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -108,6 +108,10 @@ class NetworkManager {
      * Establishes the Socket.IO connection and wires up all server→client events.
      * @private
      */
+    connect() {
+        if (!this.socket) this._connect();
+    }
+
     _connect() {
         // Connect to whatever origin served this page (works in dev AND production).
         this.socket = io(window.location.origin, {
@@ -131,6 +135,8 @@ class NetworkManager {
 
         this.socket.on('connect_error', (err) => {
             console.error('[Network] Connection error:', err.message);
+            // The session ran out: reload so the page shows the sign-in screen
+            if (err.message === 'not signed in') window.location.reload();
             this._dispatch('connect_error', { message: err.message });
         });
 

@@ -92,6 +92,7 @@ class GameController {
         const cfg = window.playerConfig;
         if (!cfg) { console.error('No playerConfig found!'); return; }
         Audio.init();
+        Network.connect();
         Network.joinGame(cfg.name, cfg.characterClass, cfg.color);
 
         // Start the loop
