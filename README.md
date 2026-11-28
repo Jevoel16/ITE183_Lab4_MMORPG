@@ -7,7 +7,8 @@ ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that
 |---|---|
 | Server | Node.js, Express 4 (static files), Socket.IO 4 (real-time events) |
 | Client | Plain HTML/CSS/JavaScript, HTML5 Canvas rendering, Socket.IO client |
-| Dev | nodemon (auto-restart) |
+| Dev | nodemon (auto-restart), `node:test` |
+| Sprites | spritegen pixel-art specs (`.toml`) rendered to PNG sheets |
 
 The server is **authoritative**: it owns combat, damage, rewards, quests, shops and room transitions. Clients only report their own x position and facing direction, and they render the `game:state` and event updates the server broadcasts.
 
@@ -15,9 +16,9 @@ The server is **authoritative**: it owns combat, damage, rewards, quests, shops 
 Requirements: Node.js (tested with v22) and npm.
 
 ```bash
-cd lab4-mmorpg
 npm install
 npm start          # or: npm run dev  (auto-restart with nodemon)
+npm test           # unit tests
 ```
 
 Open http://localhost:3000. To test multiplayer, open it in a second browser window or tab. The port can be changed with the `PORT` environment variable, e.g. `PORT=4000 npm start`.
@@ -62,22 +63,42 @@ Open http://localhost:3000. To test multiplayer, open it in a second browser win
 
 ## Project structure
 ```
-lab4-mmorpg/
+ITE183_Lab4_MMORPG/
 ├── package.json
+├── test/              node:test unit tests
 ├── server/
 │   ├── index.js       Express + Socket.IO server; all game logic and event handlers
 │   ├── gameData.js    Static data: ITEMS, CLASSES, SKILLS, QUESTS, ROOMS, MONSTER_TEMPLATES, spawns
 │   └── utils.js       Shared helpers
 └── public/
     ├── index.html     Page, HUD markup and styles
-    └── js/
-        ├── game.js      Game loop, keyboard/mouse input, click-to-move, auto-attack
-        ├── network.js   Socket.IO client wrapper (all emit/on in one place)
-        ├── renderer.js  Canvas drawing
-        ├── ui.js        Panels, modals (NPC dialogue, shop, inspect), chat
-        ├── audio.js     Sound effects
-        └── input.js     Alternative input manager (loaded but not initialised; game.js handles input)
+    ├── js/
+    │   ├── game.js      Game loop, keyboard/mouse input, click-to-move, auto-attack
+    │   ├── network.js   Socket.IO client wrapper (all emit/on in one place)
+    │   ├── sprites.js   Loads the class sprite sheets and recolours them per player
+    │   ├── renderer.js  Canvas drawing
+    │   ├── ui.js        Panels, modals (NPC dialogue, shop, inspect), chat
+    │   ├── audio.js     Sound effects
+    │   └── input.js     Alternative input manager (loaded but not initialised; game.js handles input)
+    └── sprites/
+        ├── <class>.toml       spritegen spec (the source to edit)
+        └── <class>-sheet.png  rendered sheet the game loads
 ```
+
+## Class sprites
+Each class (warrior, mage, paladin, healer) is an 18x36 pixel sprite drawn at 3x. A sheet holds three frames in one row: `idle`, `walk-1`, `walk-2`. The walk frames play while a character is moving.
+
+Two palette colours are reserved for the colour a player picks at character creation: `#ff00ff` (base) and `#b000b0` (shade). `public/js/sprites.js` swaps them for the chosen colour and a 65% darker version of it, then caches the result.
+
+To change a sprite, edit its spec and render the sheet again:
+
+```bash
+spritegen edit public/sprites/mage.toml        # pixel editor, Ctrl+S saves back to the spec
+spritegen check public/sprites/mage.toml
+spritegen sheet public/sprites/mage.toml -o public/sprites/mage-sheet.png
+```
+
+Keep the size at 18x36 and the feet on the bottom row, or the crown and HP bar positions will be off.
 
 ## Socket.IO events
 **Client → server:** `player:join`, `player:move`, `player:skill`, `player:emote`, `player:inspect`, `player:respawn`, `combat:attack`, `room:change`, `chat:send`, `inventory:use`, `inventory:equip`, `shop:buy`, `quest:accept`, `quest:complete`, `duel:request`, `duel:accept`, `duel:decline`
