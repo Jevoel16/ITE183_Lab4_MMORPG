@@ -1,0 +1,31 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"c" = "#909aa8"
+"C" = "#d8dee8"
+"n" = "#6a6a7a"
+
+[[frames]]
+name = "dented_helm"
+rows = """
+................
+................
+......kkkkk.....
+.....kcnncck....
+....kccccccck...
+...kccccccncck..
+..kccccccCcccck.
+..kccccccccccck.
+..kccccccccccck.
+..kcckkkkkkcck..
+..kcck....kcck..
+..kcck....kcck..
+..kcck....kcck..
+...kk......kk...
+................
+................
+"""

@@ -1,0 +1,31 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"B" = "#5a3c18"
+"m" = "#2980b9"
+"M" = "#8ad0ff"
+
+[[frames]]
+name = "oak_staff"
+rows = """
+...........kkk..
+..........kmmmk.
+.........kmmmmmk
+.........kmmMmmk
+.........kmmmmmk
+..........kmmmk.
+.........kBkkk..
+........kBk.....
+.......kBk......
+......kBk.......
+.....kBk........
+.....kBk........
+....kBk.........
+...kBk..........
+..kBk...........
+.kBk............
+"""

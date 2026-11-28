@@ -292,11 +292,11 @@ class UIManager {
         return parts.join('  ');
     }
 
-    _itemIcon(item) {
-        if (item.type === 'head')   return '👑';
-        if (item.type === 'weapon') return item.magBonus ? '🪄' : '⚔️';
-        if (item.type === 'armor')  return item.resBonus && !item.defBonus ? '🥻' : '🛡️';
-        return item.manaAmount ? '🔵' : '🧪';
+    /** A span holding the item's sprite icon (public/sprites/items). */
+    _itemIcon(className, item) {
+        const span = this._el('span', className);
+        span.appendChild(Sprites.itemIcon(item));
+        return span;
     }
 
     _renderInventory(body, self, state) {
@@ -341,7 +341,7 @@ class UIManager {
             const box  = this._el('div', `pd-slot pd-${slot}${item ? ' filled' : ''}`);
             box.appendChild(this._el('div', 'pd-label', labels[slot]));
             const line = this._el('div', 'pd-item');
-            line.appendChild(this._el('span', 'pd-icon', item ? this._itemIcon(item) : '·'));
+            line.appendChild(item ? this._itemIcon('pd-icon', item) : this._el('span', 'pd-icon', '·'));
             line.appendChild(this._el('span', 'pd-name', item ? item.name : 'Empty'));
             box.appendChild(line);
             box.appendChild(this._el('div', 'pd-stats', item ? this.itemStatText(item) : ''));
@@ -358,7 +358,7 @@ class UIManager {
         }
         state.inventory.forEach(item => {
             const row = this._el('div', 'inv-row');
-            row.appendChild(this._el('span', 'inv-icon', this._itemIcon(item)));
+            row.appendChild(this._itemIcon('inv-icon', item));
             const info = this._el('div', 'inv-info');
             info.appendChild(this._el('div', 'inv-name', item.name));
             info.appendChild(this._el('div', 'inv-desc', this.itemStatText(item)));
@@ -510,7 +510,7 @@ class UIManager {
             // One card per item
             const cards = items.map(item => {
                 const card = this._el('div', 'shop-card');
-                card.appendChild(this._el('div', 'shop-item-icon', this._itemIcon(item)));
+                card.appendChild(this._itemIcon('shop-item-icon', item));
                 card.appendChild(this._el('div', 'shop-item-name', item.name));
                 card.appendChild(this._el('div', 'shop-item-desc', this.itemStatText(item)));
                 card.appendChild(this._el('div', 'shop-item-price', `${item.price} G`));
@@ -574,7 +574,7 @@ class UIManager {
             ['head', 'weapon', 'armor'].forEach(slot => {
                 const item = profile.equipment?.[slot];
                 const row  = this._el('div', 'inv-row');
-                row.appendChild(this._el('span', 'inv-icon', item ? this._itemIcon(item) : '—'));
+                row.appendChild(item ? this._itemIcon('inv-icon', item) : this._el('span', 'inv-icon', '—'));
                 const info = this._el('div', 'inv-info');
                 info.appendChild(this._el('div', 'inv-name', item ? item.name : `No ${slot}`));
                 info.appendChild(this._el('div', 'inv-desc', item ? this.itemStatText(item) : ''));

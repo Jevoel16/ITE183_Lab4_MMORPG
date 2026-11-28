@@ -1,0 +1,30 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"c" = "#909aa8"
+"n" = "#6a6a7a"
+
+[[frames]]
+name = "chain_mail"
+rows = """
+................
+................
+.kkkkk....kkkkk.
+kccccck..kccccck
+kccccckkkkccccck
+kccccncncncnccck
+kcccccccccccccck
+kcccncncncncccck
+.kkcccccccccckk.
+..kccncncncnck..
+..kcccccccccck..
+..kcncncncncck..
+..knnnnnnnnnnk..
+..knnnnnnnnnnk..
+...kkkkkkkkkk...
+................
+"""

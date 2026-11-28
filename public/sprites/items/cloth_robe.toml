@@ -1,0 +1,30 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"w" = "#ece6d8"
+"W" = "#b8b0a0"
+
+[[frames]]
+name = "cloth_robe"
+rows = """
+................
+................
+.....kkkkkk.....
+....kwwWWwwk....
+....kwwWWwwk....
+....kwwWWwwk....
+...kwwwWWwwwk...
+...kwwwWWwwwk...
+...kwwwWWwwwk...
+..kwwwwWWwwwwk..
+..kwwwwWWwwwwk..
+..kwwwwWWwwwwk..
+.kwwwwwWWwwwwwk.
+.kwwwwwWWwwwwwk.
+.kwwwwwWWwwwwwk.
+..kkkkkkkkkkkk..
+"""

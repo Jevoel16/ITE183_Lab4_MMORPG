@@ -1,0 +1,31 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"Y" = "#fff090"
+"g" = "#4c8a4a"
+"l" = "#a07850"
+
+[[frames]]
+name = "willow_staff"
+rows = """
+...........kkk..
+..........kgggk.
+.........kgggggk
+.........kggYggk
+.........kgggggk
+..........kgggk.
+.........klkkk..
+........klk.....
+.......klk......
+......klk.......
+.....klk........
+.....klk........
+....klk.........
+...klk..........
+..klk...........
+.klk............
+"""

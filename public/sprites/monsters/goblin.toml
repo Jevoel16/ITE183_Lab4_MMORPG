@@ -1,0 +1,123 @@
+size = [16, 22]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"g" = "#4a9a3a"
+"G" = "#2f6a26"
+"b" = "#6a4a2a"
+"B" = "#3a2a18"
+"y" = "#ffee00"
+"m" = "#401010"
+"s" = "#a0a0a0"
+"S" = "#d8d8d8"
+
+[[frames]]
+name = "idle"
+rows = """
+................
+.k............k.
+kgk...kkkkk..kgk
+.kgk.kgggggkkgk.
+..kgkgggggggkgk.
+...kgggggygygk..
+...kgggggggggk.k
+...kgggggggggkkS
+....kggggmmmkksk
+....kkgggggk.ksk
+..kkbbbbbbbbksk.
+.kGGbbbbbbbbggk.
+.kGGbbbbbbbbggk.
+.kGGbbbbbbbbggk.
+.kGGbbbbbbbbkk..
+..kkbbbbbbbbk...
+...kBBBBBBBBk...
+....kBBkkBBk....
+....kBBkkBBk....
+....kBBkkBBk....
+....kBBkkBBk....
+.....kk..kk.....
+"""
+
+[[frames]]
+name = "walk-1"
+rows = """
+................
+................
+.k............k.
+kgk...kkkkk..kgk
+.kgk.kgggggkkgk.
+..kgkgggggggkgk.
+...kgggggygygk..
+...kgggggggggk.k
+...kgggggggggkkS
+....kggggmmmkksk
+....kkgggggk.ksk
+..kkbbbbbbbbksk.
+.kGGbbbbbbbbggk.
+.kGGbbbbbbbbggk.
+.kGGbbbbbbbbggk.
+.kGGbbbbbbbbkk..
+..kkBBBBBBBBk...
+...kBBkkkkBBk...
+...kBBk..kBBk...
+...kBBk..kBBk...
+...kBBk..kBBk...
+....kk....kk....
+"""
+
+[[frames]]
+name = "walk-2"
+rows = """
+................
+.k............k.
+kgk...kkkkk..kgk
+.kgk.kgggggkkgk.
+..kgkgggggggkgk.
+...kgggggygygk..
+...kgggggggggk.k
+...kgggggggggkkS
+....kggggmmmkksk
+....kkgggggk.ksk
+..kkbbbbbbbbksk.
+.kGGbbbbbbbbggk.
+.kGGbbbbbbbbggk.
+.kGGbbbbbbbbggk.
+.kGGbbbbbbbbkk..
+..kkbbbbbbbbk...
+...kBBBBBBBBk...
+....kkBBBBkk....
+.....kBBBBk.....
+.....kBBBBk.....
+.....kBBBBk.....
+......kkkk......
+"""
+
+[[frames]]
+name = "attack"
+rows = """
+................
+................
+.k............k.
+kgk...kkkkk..kgk
+.kgk.kgggggkkgk.
+..kgkgggggggkgk.
+...kgggggygygk..
+...kgggggggggk..
+...kgggggggggk..
+....kggggmmmk...
+....kkgggggk....
+..kkbbbbbbbbkkkk
+.kGGbbbbbbbbggSS
+.kGGbbbbbbbbgggk
+.kGGbbbbbbbbkkk.
+.kGGbbbbbbbbk...
+..kkBBBBBBBBk...
+....kBBkkBBk....
+....kBBkkBBk....
+....kBBkkBBk....
+....kBBkkBBk....
+.....kk..kk.....
+"""
