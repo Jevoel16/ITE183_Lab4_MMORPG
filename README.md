@@ -106,7 +106,21 @@ The options live in `server/gameData.js` (`SKIN_TONES`, `HAIR_COLORS`, `ORIGINS`
 1. *Goblin Trouble*: defeat 3 Goblins.
 2. *Crown of Rot*: defeat the Goblin King (unlocked by quest 1).
 
-**Social:** chat, emotes (`/wave`, `/bow`, `/dance`, `/laugh`, `/cry`, `/cheer`), inspecting other players, and 1-v-1 duels (request → accept/decline).
+**Social:** chat, emotes (`/wave`, `/bow`, `/dance`, `/laugh`, `/cry`, `/cheer`), inspecting other players, parties with voice chat, and 1-v-1 duels (request → accept/decline).
+
+## Parties and voice chat
+Left-click a player and choose **Invite to party**. They get an Accept / Decline prompt (invites expire after 30 seconds). A party holds up to 4 players and is led by whoever sent the first invite. The leader can remove members, and if the leader leaves, the next member takes over. A party left with one player disbands. Parties live in memory, so signing out or closing the tab leaves the party.
+
+The party panel (top left, in place of the hotkey hints) shows each member's level, HP, room, downed state and mic state, updated every second wherever they are. While you're in a party, area heals and buffs (War Cry, Arcane Surge, Sanctuary, Blessing) land on party members only.
+
+**Join voice** asks for the microphone and connects you to every party member already in voice:
+
+- Each pair of players has a direct WebRTC audio connection (STUN: `stun.l.google.com`). The server only relays offers, answers and ICE candidates (`voice:signal`), and only between two members of the same party who both joined voice.
+- As in the Lab 3 Jmeet call, the newcomer sends the offers, and candidates that arrive before the remote description wait in a queue.
+- **V** or the Mute button mutes your mic. The others see "muted" next to your name.
+- A green ring shows who is talking. It's measured with an `AnalyserNode` on each stream.
+
+Browsers only allow the microphone on `https://` pages or `localhost`, so voice works between windows on one PC at `http://localhost:3000`. Playing across PCs needs the game served over HTTPS (for example through a tunnel like the one in Lab 3), with `BASE_URL` and the OAuth callbacks set to that address.
 
 ## Controls
 | Input | Action |
@@ -121,6 +135,7 @@ The options live in `server/gameData.js` (`SKIN_TONES`, `HAIR_COLORS`, `ORIGINS`
 | ` (backtick) | Inventory |
 | K / L | Quests / stats panels |
 | T | Toggle auto-battle |
+| V | Mute / unmute voice chat |
 | Enter | Focus chat (Enter again sends) |
 | Esc | Leave chat, close panels, cancel the current action |
 
@@ -141,6 +156,7 @@ ITE183_Lab4_MMORPG/
 │   ├── accounts.js    JSON account store (data/accounts.json)
 │   ├── config.js      Reads and checks the .env settings at start-up
 │   ├── hero.js        Checks a new hero and gives its origin gifts
+│   ├── party.js       Parties, party invites and the voice relay check
 │   ├── gameData.js    Static data: ITEMS, CLASSES, SKILLS, QUESTS, ROOMS, MONSTER_TEMPLATES, spawns
 │   └── utils.js       Shared helpers
 └── public/
@@ -154,7 +170,8 @@ ITE183_Lab4_MMORPG/
     │   ├── renderer.js  Canvas drawing
     │   ├── ui.js        Panels, modals (NPC dialogue, shop, inspect), chat
     │   ├── audio.js     Sound effects
-    │   └── targeting.js Click-to-cast aim machine and target checks
+    │   ├── targeting.js Click-to-cast aim machine and target checks
+    │   └── voice.js     Party voice chat over WebRTC
     └── sprites/
         ├── story/             storybook illustrations (.toml + .png)
         ├── companions/        fox, owl and wisp (12x10, two frames)
@@ -198,9 +215,9 @@ Item icons live at `public/sprites/items/<item id>.toml` and `-sheet.png`, so a 
 ## Socket.IO events
 The socket only connects after sign-in; the server refuses a handshake without a valid session cookie.
 
-**Client → server:** `player:join`, `player:move`, `player:skill`, `player:emote`, `player:inspect`, `player:respawn`, `combat:attack`, `room:change`, `chat:send`, `inventory:use`, `inventory:equip`, `shop:buy`, `quest:accept`, `quest:complete`, `duel:request`, `duel:accept`, `duel:decline`
+**Client → server:** `player:join`, `player:move`, `player:skill`, `player:emote`, `player:inspect`, `player:respawn`, `combat:attack`, `room:change`, `chat:send`, `inventory:use`, `inventory:equip`, `shop:buy`, `quest:accept`, `quest:complete`, `duel:request`, `duel:accept`, `duel:decline`, `party:invite`, `party:accept`, `party:decline`, `party:leave`, `party:kick`, `voice:join`, `voice:leave`, `voice:mute`, `voice:signal`
 
-**Server → client** (main ones): `game:state`, `player:joined` / `player:left` / `player:moved`, `combat:damage`, `monster:died` / `monster:respawned` / `monsters:moved`, `player:levelup`, `player:xpGold`, `quest:accepted` / `quest:completed`, `shop:bought`, `inventory:updated`, `duel:started` / `duel:ended`, `boss:defeated`, `chat:message` / `chat:system`, and `error:*` for rejected actions (`error:join` when a new hero fails a check).
+**Server → client** (main ones): `game:state`, `player:joined` / `player:left` / `player:moved`, `combat:damage`, `monster:died` / `monster:respawned` / `monsters:moved`, `player:levelup`, `player:xpGold`, `quest:accepted` / `quest:completed`, `shop:bought`, `inventory:updated`, `duel:started` / `duel:ended`, `boss:defeated`, `party:updated` / `party:invited` / `party:inviteSent` / `party:declined`, `voice:peers` / `voice:joined` / `voice:left` / `voice:signal`, `chat:message` / `chat:system`, and `error:*` for rejected actions (`error:join` when a new hero fails a check).
 
 The full list is in the header comment of `public/js/network.js`.
 

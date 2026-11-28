@@ -724,6 +724,36 @@
         }
         #canvas-wrap #game-canvas { position: absolute; top: 0; left: 0; }
 
+        /* Party panel (floating, left); the hotkey hints make room for it */
+        #party-panel {
+            position: absolute; left: 12px; top: 12px; z-index: 6;
+            width: 220px; padding: 0.5rem 0.6rem;
+            background: rgba(5,3,12,0.8); border: 1px solid var(--panel-border); border-radius: 6px;
+            font-size: 0.78rem; color: var(--text-light);
+        }
+        #canvas-wrap.has-party #hotkey-hints { display: none; }
+        #party-list { list-style: none; display: flex; flex-direction: column; gap: 0.45rem; }
+        .party-member { padding: 0.3rem 0.4rem; border: 1px solid transparent; border-radius: 4px; }
+        .party-member.speaking { border-color: #60e080; box-shadow: 0 0 0 1px #60e080 inset; }
+        .pm-head { display: flex; justify-content: space-between; gap: 0.5rem; }
+        .pm-name { color: var(--gold-light); }
+        .pm-mic { color: var(--text-light); font-size: 0.7rem; }
+        .pm-bar { height: 5px; margin: 0.2rem 0; background: var(--bar-bg); border-radius: 2px; overflow: hidden; }
+        .pm-bar-fill { height: 100%; background: var(--hp-red); }
+        .pm-sub { font-size: 0.7rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+        .pm-kick { margin-top: 0.25rem; }
+        .party-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+        .party-actions button {
+            min-height: 32px; padding: 0 0.6rem;
+            font-family: 'Cinzel', serif; font-size: 0.72rem;
+            color: var(--text-light); background: rgba(255,255,255,0.04);
+            border: 1px solid var(--panel-border); border-radius: 4px; cursor: pointer;
+        }
+        .party-actions button:hover:not(:disabled) { border-color: var(--gold); }
+        .party-actions button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+        #voice-status { color: #ff8a80; font-size: 0.72rem; margin-top: 0.3rem; }
+        #voice-status:empty { display: none; }
+
         /* ------- TOP BAR: class / level + XP + gold ------- */
         #player-class-row { display: flex; align-items: center; gap: 0.45rem; }
         #xp-bar-bg {
@@ -1600,6 +1630,16 @@
                 </div>
 
                 <!-- Hotkey hints (floating, left) -->
+                <section id="party-panel" aria-label="Party" hidden>
+                    <ul id="party-list"></ul>
+                    <div class="party-actions">
+                        <button id="voice-btn" type="button">Join voice</button>
+                        <button id="mute-btn" type="button" aria-pressed="false" hidden>Mute (V)</button>
+                        <button id="leave-party-btn" type="button">Leave party</button>
+                    </div>
+                    <p id="voice-status" role="status"></p>
+                </section>
+
                 <div id="hotkey-hints">
                     <div><b>Right-click</b> · Move / Talk / Attack / Portal</div>
                     <div><b>Left-click a player</b> · Duel / Inspect</div>
@@ -1608,7 +1648,7 @@
                     <div><b>R</b> · Ultimate</div>
                     <div><b>1</b> · HP Potion &nbsp; <b>2</b> · MP Potion</div>
                     <div><b>`</b> Inventory · <b>K</b> Quests · <b>L</b> Stats</div>
-                    <div><b>T</b> · Auto-battle on / off</div>
+                    <div><b>T</b> · Auto-battle on / off &nbsp; <b>V</b> · Mute voice</div>
                     <div><b>Enter</b> · Chat &nbsp; <b>Esc</b> · Close</div>
                 </div>
 
@@ -1731,6 +1771,7 @@
     <script src="/js/story.js"></script>
     <script src="/js/audio.js"></script>
     <script src="/js/targeting.js"></script>
+    <script src="/js/voice.js"></script>
     <script src="/js/network.js"></script>
     <script src="/js/sprites.js"></script>
     <script src="/js/renderer.js"></script>

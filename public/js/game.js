@@ -82,6 +82,7 @@ class GameController {
         this._bindKeyboard();
         this._bindMouse();
         this._bindHud();
+        this._bindParty();
         window.addEventListener('resize', () => this._layoutCanvas());
         this._layoutCanvas();
 
@@ -166,6 +167,7 @@ class GameController {
                 case 'k': UI.togglePanel('quests');    break;
                 case 'l': UI.togglePanel('stats');     break;
                 case 't': this.toggleAutoBattle();     break;
+                case 'v': this.voice.toggleMute();     break;
             }
         });
 
@@ -303,9 +305,41 @@ class GameController {
     }
 
     _openPlayerMenu(hit, e) {
+        const S = this.state;
+        const inMyParty = S.party?.members.some(m => m.id === hit.id);
         UI.showPlayerMenu(e.clientX, e.clientY, hit.entity, {
             onDuel:    () => { this.state.action = { type: 'player', id: hit.id }; },
             onInspect: () => Network.inspectPlayer(hit.id),
+            onInvite:  inMyParty ? null : () => Network.inviteToParty(hit.id),
+        });
+    }
+
+    _renderParty() {
+        UI.renderParty(this.state.party, this.state.selfId, this.voice.state, this._speaking, {
+            onKick: id => Network.kickFromParty(id),
+        });
+    }
+
+    /** Party panel buttons and the V key; voice.js does the WebRTC part. */
+    _bindParty() {
+        this._speaking = new Set();
+        this.voice = new VoiceChat({
+            join:   () => Network.voiceJoin(),
+            leave:  () => Network.voiceLeave(),
+            mute:   muted => Network.voiceMute(muted),
+            signal: (id, data) => Network.voiceSignal(id, data),
+        }, () => this._renderParty(), speaking => {
+            const changed = speaking.size !== this._speaking.size || [...speaking].some(id => !this._speaking.has(id));
+            this._speaking = speaking;
+            if (changed) this._renderParty();
+        });
+        document.getElementById('voice-btn').addEventListener('click', () => {
+            if (this.voice.state.status === 'connected') this.voice.leave(); else this.voice.join();
+        });
+        document.getElementById('mute-btn').addEventListener('click', () => this.voice.toggleMute());
+        document.getElementById('leave-party-btn').addEventListener('click', () => {
+            this.voice.leave();
+            Network.leaveParty();
         });
     }
 
@@ -1223,13 +1257,30 @@ class GameController {
         Network.on('player:inspected', profile => UI.showInspect(profile));
 
         Network.on('duel:request', ({ challengerId, challengerName }) => {
-            UI.showDuelRequest(challengerName,
+            UI.showRequest(`⚔ ${challengerName} challenges you to a duel!`,
                 () => Network.acceptDuel(challengerId),
                 () => Network.declineDuel(challengerId));
         });
 
         Network.on('duel:sent',     ({ targetName }) => UI.showToast(`Duel request sent to ${targetName}.`, '', 2000));
         Network.on('duel:declined', ({ byName })     => UI.showToast(`${byName} declined your duel.`, 'error', 2500));
+
+        // ── Party & voice ──
+        Network.on('party:invited', ({ fromId, fromName }) => {
+            UI.showRequest(`${fromName} invites you to their party.`,
+                () => Network.acceptParty(fromId),
+                () => Network.declineParty(fromId));
+        });
+        Network.on('party:inviteSent', ({ targetName }) => UI.showToast(`Party invite sent to ${targetName}.`, '', 2000));
+        Network.on('party:declined', ({ byName }) => UI.showToast(`${byName} declined your party invite.`, 'error', 2500));
+        Network.on('party:updated', party => {
+            S.party = party;
+            if (!party) this.voice.leave();
+            this._renderParty();
+        });
+        Network.on('voice:peers',  ({ ids }) => this.voice.callPeers(ids));
+        Network.on('voice:left',   ({ id }) => this.voice.removePeer(id));
+        Network.on('voice:signal', ({ fromId, data }) => this.voice.handleSignal(fromId, data));
 
         Network.on('duel:started', d => {
             S.duelIds = [d.player1Id, d.player2Id];
@@ -1273,7 +1324,7 @@ class GameController {
         });
 
         // ── Errors from the server ──
-        ['room', 'combat', 'skill', 'quest', 'shop', 'inventory', 'duel', 'inspect'].forEach(kind => {
+        ['room', 'combat', 'skill', 'quest', 'shop', 'inventory', 'duel', 'inspect', 'party'].forEach(kind => {
             Network.on(`error:${kind}`, ({ message }) => {
                 if (kind === 'room') this._roomChangePending = false;
 
