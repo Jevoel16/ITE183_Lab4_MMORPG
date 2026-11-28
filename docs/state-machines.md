@@ -36,3 +36,32 @@ Owner: `public/js/targeting.js` (`aimTransition`). `game.js` keeps it in `state.
 | `aiming` | `cancel` | `idle` |
 
 `confirm` and `cancel` while `idle` are ignored. After `confirm` the cast is the existing `cast` action: walk into range, then `player:skill`.
+
+## Party invite (server)
+Owner: `server/party.js` (`inviteTransition`, used by `createPartyBook().respond`). Invites expire after 30 seconds.
+
+| From | Event | To |
+|---|---|---|
+| `pending` | `accept` | `accepted` (the invitee joins the inviter's party, or a new one) |
+| `pending` | `decline` | `declined` |
+| `pending` | `expire` | `expired` |
+
+A finished invite never changes again, and the book deletes it once answered.
+
+## Voice chat (client)
+Owner: `public/js/voice.js` (`voiceTransition`). `VoiceChat` changes it only through `_set`, and the party panel renders from it.
+
+| State | Data | Shown |
+|---|---|---|
+| `off` | none | Join voice |
+| `requesting` | none | "Asking for mic…", button disabled |
+| `connected` | `muted` | Leave voice, Mute / Unmute (V) |
+| `denied` | `message` | Join voice, plus why the mic failed |
+
+| From | Event | To |
+|---|---|---|
+| `off`, `denied` | `join` | `requesting` |
+| `requesting` | `granted` | `connected` |
+| `requesting` | `denied` | `denied` |
+| `requesting`, `connected` | `leave` | `off` |
+| `connected` | `mute` | `connected` (muted flips) |

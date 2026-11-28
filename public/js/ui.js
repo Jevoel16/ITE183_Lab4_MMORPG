@@ -605,6 +605,7 @@ class UIManager {
         menu.appendChild(this._el('div', 'pm-title', player.name));
         menu.appendChild(this._el('div', 'pm-sub', `Lv ${player.level} ${this._capFirst(player.class)}`));
         menu.appendChild(this._btn('⚔ Duel', () => { this.hidePlayerMenu(); actions.onDuel(); }, 'btn-small btn-gold'));
+        if (actions.onInvite) menu.appendChild(this._btn('Invite to party', () => { this.hidePlayerMenu(); actions.onInvite(); }, 'btn-small'));
         menu.appendChild(this._btn('🔍 Inspect', () => { this.hidePlayerMenu(); actions.onInspect(); }, 'btn-small'));
         menu.appendChild(this._btn('Cancel', () => this.hidePlayerMenu(), 'btn-small'));
 
@@ -622,10 +623,10 @@ class UIManager {
     // ─────────────────────────────────────────────
     //  DUEL
     // ─────────────────────────────────────────────
-    /** Incoming challenge with Accept / Decline; auto-declines after 15 s. */
-    showDuelRequest(challengerName, onAccept, onDecline) {
+    /** Incoming duel or party invite with Accept / Decline; auto-declines after 15 s. */
+    showRequest(text, onAccept, onDecline) {
         const toast = this._el('div', 'toast duel-toast');
-        toast.appendChild(this._el('div', '', `⚔ ${challengerName} challenges you to a duel!`));
+        toast.appendChild(this._el('div', '', text));
         const row = this._el('div', 'modal-buttons');
         let done = false;
         const finish = (fn) => { if (done) return; done = true; toast.remove(); fn(); };
@@ -634,6 +635,57 @@ class UIManager {
         toast.appendChild(row);
         this.elToasts.appendChild(toast);
         setTimeout(() => finish(onDecline), 15000);
+    }
+
+    // ─────────────────────────────────────────────
+    //  PARTY
+    // ─────────────────────────────────────────────
+    /**
+     * Party panel: one row per member with HP, room, mic state and speaking ring.
+     * @param {object|null} party    partyView from the server, or null
+     * @param {string} selfId
+     * @param {object} voice         VoiceChat state
+     * @param {Set<string>} speaking ids talking right now ('self' for you)
+     * @param {object} actions       { onKick(id) }
+     */
+    renderParty(party, selfId, voice, speaking, actions) {
+        const panel = document.getElementById('party-panel');
+        document.getElementById('canvas-wrap').classList.toggle('has-party', Boolean(party));
+        panel.hidden = !party;
+        if (!party) return;
+
+        const list = document.getElementById('party-list');
+        list.replaceChildren(...party.members.map(m => {
+            const li = this._el('li', 'party-member');
+            li.dataset.id = m.id;
+            const talking = m.id === selfId ? speaking.has('self') : speaking.has(m.id);
+            li.classList.toggle('speaking', talking && m.inVoice);
+            const head = this._el('div', 'pm-head');
+            head.appendChild(this._el('span', 'pm-name', `${m.id === party.leaderId ? '★ ' : ''}${m.name}${m.id === selfId ? ' (you)' : ''}`));
+            head.appendChild(this._el('span', 'pm-mic', !m.inVoice ? '' : m.muted ? 'muted' : 'mic on'));
+            li.appendChild(head);
+            const bar = this._el('div', 'pm-bar');
+            const fill = this._el('div', 'pm-bar-fill');
+            fill.style.width = `${Math.round(100 * Math.max(0, m.hp) / m.maxHp)}%`;
+            bar.appendChild(fill);
+            li.appendChild(bar);
+            li.appendChild(this._el('span', 'pm-sub', `Lv ${m.level} ${this._capFirst(m.class)} · ${m.downed ? 'downed' : `${m.hp}/${m.maxHp} HP`}`));
+            if (party.leaderId === selfId && m.id !== selfId) {
+                li.appendChild(this._btn('Remove', () => actions.onKick(m.id), 'btn-small pm-kick'));
+            }
+            return li;
+        }));
+
+        const voiceBtn = document.getElementById('voice-btn');
+        const muteBtn = document.getElementById('mute-btn');
+        const status = document.getElementById('voice-status');
+        const on = voice.status === 'connected';
+        voiceBtn.textContent = on ? 'Leave voice' : voice.status === 'requesting' ? 'Asking for mic…' : 'Join voice';
+        voiceBtn.disabled = voice.status === 'requesting';
+        muteBtn.hidden = !on;
+        muteBtn.textContent = voice.muted ? 'Unmute (V)' : 'Mute (V)';
+        muteBtn.setAttribute('aria-pressed', String(Boolean(voice.muted)));
+        status.textContent = voice.status === 'denied' ? voice.message : '';
     }
 
     // ─────────────────────────────────────────────

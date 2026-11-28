@@ -69,6 +69,8 @@ const SERVER_EVENTS = [
     'duel:request', 'duel:sent', 'duel:declined', 'duel:started', 'duel:ended',
     'error:room', 'error:combat', 'error:skill', 'error:quest', 'error:shop',
     'error:inventory', 'error:duel', 'error:inspect', 'error:join',
+    'party:updated', 'party:invited', 'party:inviteSent', 'party:declined', 'error:party',
+    'voice:peers', 'voice:joined', 'voice:left', 'voice:signal',
 ];
 
 /**
@@ -303,6 +305,19 @@ class NetworkManager {
     declineDuel(challengerId) {
         this.emit('duel:decline', { challengerId });
     }
+
+    /** Party: invite, answer an invite, leave, or (leader) remove a member. */
+    inviteToParty(targetId)  { this.emit('party:invite', { targetId }); }
+    acceptParty(fromId)      { this.emit('party:accept', { fromId }); }
+    declineParty(fromId)     { this.emit('party:decline', { fromId }); }
+    leaveParty()             { this.emit('party:leave'); }
+    kickFromParty(targetId)  { this.emit('party:kick', { targetId }); }
+
+    /** Voice: the server only relays signals between party members in voice. */
+    voiceJoin()                 { this.emit('voice:join'); }
+    voiceLeave()                { this.emit('voice:leave'); }
+    voiceMute(muted)            { this.emit('voice:mute', { muted }); }
+    voiceSignal(targetId, data) { this.emit('voice:signal', { targetId, data }); }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

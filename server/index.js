@@ -26,6 +26,7 @@ const {
     SKIN_TONES, HAIR_COLORS, ORIGINS, TRAITS, OATHS, COMPANIONS,
 } = require('./gameData');
 const { validateHero, originStart, withHeroDefaults } = require('./hero');
+const { createPartyBook, canRelayVoice } = require('./party');
 
 const {
     clamp, xDistance, randInt,
@@ -147,6 +148,12 @@ const MONSTER_SYNC_TICK = 100;
  *   duelTarget: socketId | null, duelAccepted: bool }
  */
 const players = new Map();
+
+/** Parties live in memory only; leaving the game leaves the party. */
+const partyBook = createPartyBook();
+
+/** Socket ids of party members who joined voice chat. */
+const voiceIds = new Set();
 
 /**
  * monsters — Map<roomId, Map<monsterId, MonsterObject>>
@@ -730,9 +737,58 @@ function enemiesAround(caster, x, radius) {
 
 /** Allies (active players not dueling someone else) within `radius` of the caster. */
 function alliesAround(caster, radius) {
+    // In a party, area heals and buffs land on the party only
+    const inParty = Boolean(partyBook.partyOf(caster.id));
     return [...players.values()].filter(p =>
         p.room === caster.room && isActive(p) && xDistance(caster, p) <= radius &&
-        (p.id === caster.id || !isInDuel(p) || p.duelTarget === caster.id));
+        (p.id === caster.id || !isInDuel(p) || p.duelTarget === caster.id) &&
+        (!inParty || p.id === caster.id || partyBook.sameParty(caster.id, p.id)));
+}
+
+// ─── Party & Voice ─────────────────────────────────────────────────────────────
+
+/** What every member's party panel shows. */
+function partyView(party) {
+    return {
+        id: party.id,
+        leaderId: party.leaderId,
+        members: party.members.map(id => players.get(id)).filter(Boolean).map(p => ({
+            id: p.id, name: p.name, class: p.class, level: p.level,
+            hp: p.hp, maxHp: p.maxHp, mp: p.mp, maxMp: p.maxMp, room: p.room,
+            downed: Boolean(p.downed), inVoice: voiceIds.has(p.id), muted: Boolean(p.voiceMuted),
+        })),
+    };
+}
+
+function sendParty(party) {
+    if (!party) return;
+    const view = partyView(party);
+    party.members.forEach(id => socketOf(id)?.emit('party:updated', view));
+}
+
+/** Take a player out of voice and tell the others in `notifyIds`. */
+function leaveVoice(playerId, notifyIds) {
+    if (!voiceIds.delete(playerId)) return;
+    const player = players.get(playerId);
+    if (player) player.voiceMuted = false;
+    notifyIds.filter(id => id !== playerId).forEach(id => socketOf(id)?.emit('voice:left', { id: playerId }));
+}
+
+/** Leave (or get removed from) a party; a party left with one member disbands. */
+function dropFromParty(playerId) {
+    const before = partyBook.partyOf(playerId);
+    if (!before) return;
+    leaveVoice(playerId, before.members);
+    const { party, removed } = partyBook.leave(playerId);
+    removed.forEach(id => {
+        if (id !== playerId) leaveVoice(id, []);
+        socketOf(id)?.emit('party:updated', null);
+    });
+    sendParty(party);
+}
+
+function partySystem(party, message) {
+    party?.members.forEach(id => socketOf(id)?.emit('chat:system', { message }));
 }
 
 /** Roll and apply skill damage to one resolved enemy. */
@@ -1027,6 +1083,15 @@ setInterval(() => {
         }
     }
 }, 3000);
+
+// Party panels show HP, MP and room for members anywhere in the world
+setInterval(() => {
+    const seen = new Set();
+    for (const id of players.keys()) {
+        const party = partyBook.partyOf(id);
+        if (party && !seen.has(party.id)) { seen.add(party.id); sendParty(party); }
+    }
+}, 1000);
 
 // nodemon restarts skip the disconnect handler, so heroes are also saved every 30 s
 setInterval(() => {
@@ -1630,10 +1695,92 @@ io.on('connection', (socket) => {
         broadcastEquipment(player);
     });
 
+    // ── party:invite ────────────────────────────────────────────────────────────
+    socket.on('party:invite', ({ targetId } = {}) => {
+        const player = players.get(socket.id);
+        const target = players.get(targetId);
+        if (!player || !target) { socket.emit('error:party', { message: 'That player is not here.' }); return; }
+        const result = partyBook.invite(socket.id, targetId);
+        if (result.error) { socket.emit('error:party', { message: result.error }); return; }
+        socketOf(targetId)?.emit('party:invited', { fromId: socket.id, fromName: player.name });
+        socket.emit('party:inviteSent', { targetName: target.name });
+    });
+
+    // ── party:accept / party:decline ────────────────────────────────────────────
+    socket.on('party:accept', ({ fromId } = {}) => {
+        const player = players.get(socket.id);
+        if (!player || !players.has(fromId)) { socket.emit('error:party', { message: 'That invite is gone.' }); return; }
+        const result = partyBook.respond(socket.id, fromId, true);
+        if (result.error) { socket.emit('error:party', { message: result.error }); return; }
+        sendParty(result.party);
+        partySystem(result.party, `${player.name} joined the party.`);
+    });
+
+    socket.on('party:decline', ({ fromId } = {}) => {
+        const player = players.get(socket.id);
+        if (!player) return;
+        const result = partyBook.respond(socket.id, fromId, false);
+        if (result.declined) socketOf(fromId)?.emit('party:declined', { byName: player.name });
+    });
+
+    // ── party:leave / party:kick ────────────────────────────────────────────────
+    socket.on('party:leave', () => {
+        const player = players.get(socket.id);
+        const party = partyBook.partyOf(socket.id);
+        if (!player || !party) return;
+        dropFromParty(socket.id);
+        partySystem(partyBook.partyOf(party.members.find(id => id !== socket.id)), `${player.name} left the party.`);
+    });
+
+    socket.on('party:kick', ({ targetId } = {}) => {
+        const party = partyBook.partyOf(socket.id);
+        if (!party || party.leaderId !== socket.id) {
+            socket.emit('error:party', { message: 'Only the party leader can remove players.' }); return;
+        }
+        if (targetId === socket.id || !party.members.includes(targetId)) {
+            socket.emit('error:party', { message: "They aren't in your party." }); return;
+        }
+        const name = players.get(targetId)?.name ?? 'A player';
+        dropFromParty(targetId);
+        socketOf(targetId)?.emit('chat:system', { message: 'You were removed from the party.' });
+        partySystem(partyBook.partyOf(socket.id), `${name} was removed from the party.`);
+    });
+
+    // ── voice:join / voice:leave / voice:mute / voice:signal ────────────────────
+    socket.on('voice:join', () => {
+        const party = partyBook.partyOf(socket.id);
+        if (!party) { socket.emit('error:party', { message: 'Join a party to use voice chat.' }); return; }
+        const others = party.members.filter(id => id !== socket.id && voiceIds.has(id));
+        voiceIds.add(socket.id);
+        socket.emit('voice:peers', { ids: others });
+        others.forEach(id => socketOf(id)?.emit('voice:joined', { id: socket.id }));
+        sendParty(party);
+    });
+
+    socket.on('voice:leave', () => {
+        const party = partyBook.partyOf(socket.id);
+        leaveVoice(socket.id, party?.members ?? []);
+        sendParty(party);
+    });
+
+    socket.on('voice:mute', ({ muted } = {}) => {
+        const player = players.get(socket.id);
+        if (!player || !voiceIds.has(socket.id)) return;
+        player.voiceMuted = Boolean(muted);
+        sendParty(partyBook.partyOf(socket.id));
+    });
+
+    socket.on('voice:signal', ({ targetId, data } = {}) => {
+        if (!canRelayVoice(partyBook, voiceIds, socket.id, targetId)) return;
+        if (JSON.stringify(data ?? null).length > 20000) return;
+        socketOf(targetId)?.emit('voice:signal', { fromId: socket.id, data });
+    });
+
     // ── disconnect ────────────────────────────────────────────────────────────────
     socket.on('disconnect', () => {
         const player = players.get(socket.id);
         if (!player) return;
+        dropFromParty(socket.id);
 
         // Disconnecting forfeits an active duel and cancels a downed timer
         if (isInDuel(player)) {
