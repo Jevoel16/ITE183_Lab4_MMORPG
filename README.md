@@ -2,6 +2,8 @@
 
 <div align="center">
 
+<img src="docs/images/logo.png" alt="Realms of Etheryn logo: a purple Voidstone over two crossed swords" width="96" />
+
 # Realms of Etheryn
 
 A real-time multiplayer 2D side-scrolling RPG in the browser, with parties, voice chat and arena matches up to 4v4.
@@ -14,7 +16,11 @@ A real-time multiplayer 2D side-scrolling RPG in the browser, with parties, voic
 </div>
 
 <p align="center">
-  <a href="#about">About</a> · <a href="#features">Features</a> · <a href="#tech-stack">Tech Stack</a> · <a href="#architecture">Architecture</a> · <a href="#getting-started">Getting Started</a> · <a href="#configuration">Configuration</a> · <a href="#usage">Usage</a>
+  <img src="docs/images/hero.png" width="100%" alt="A mage casting Meteor Strike at goblins in Doomwood Forest" />
+</p>
+
+<p align="center">
+  <a href="#about">About</a> · <a href="#screenshots">Screenshots</a> · <a href="#features">Features</a> · <a href="#tech-stack">Tech Stack</a> · <a href="#architecture">Architecture</a> · <a href="#getting-started">Getting Started</a> · <a href="#configuration">Configuration</a> · <a href="#usage">Usage</a>
 </p>
 
 ---
@@ -22,6 +28,28 @@ A real-time multiplayer 2D side-scrolling RPG in the browser, with parties, voic
 ## About
 
 ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that runs in the browser. Players sign in with Google or GitHub, pick a class, explore rooms, fight goblins together, take quests, trade at shops, and fight each other in arena matches (1v1 up to 4v4). The hero is saved to the account, so it is still there on the next visit.
+
+## Screenshots
+
+<details>
+<summary><b>Screenshots</b></summary>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><b>Sign in</b><br><a href="docs/images/sign-in.png"><img src="docs/images/sign-in.png" width="100%" alt="Login screen with Google and GitHub buttons"></a></td>
+    <td width="50%" align="center"><b>Storybook</b><br><a href="docs/images/storybook.png"><img src="docs/images/storybook.png" width="100%" alt="First storybook page, The Celestial Accord, with a pixel-art dragon"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>Hero creation</b><br><a href="docs/images/hero-creation.png"><img src="docs/images/hero-creation.png" width="100%" alt="Hero creation with a mage preview, colour, skin and hair choices"></a></td>
+    <td width="50%" align="center"><b>Etheryn Town</b><br><a href="docs/images/town.png"><img src="docs/images/town.png" width="100%" alt="A mage and her fox next to Seraphel and the fountain in Etheryn Town"></a></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><b>Party</b><br><a href="docs/images/party.png"><img src="docs/images/party.png" width="100%" alt="Party panel with two members and the Join voice button"></a></td>
+    <td width="50%" align="center"><b>Arena match</b><br><a href="docs/images/arena.png"><img src="docs/images/arena.png" width="100%" alt="A mage and a paladin facing off in The Ashen Arena"></a></td>
+  </tr>
+</table>
+
+</details>
 
 ## Features
 
@@ -103,8 +131,8 @@ Settings live in `.env`, copied from [.env.example](.env.example). A provider wi
 ## Usage
 
 1. Sign in, read the storybook and make your hero.
-2. Walk right from Etheryn Market to Etheryn Town and take *Goblin Trouble* from Seraphel.
-3. Use the portal to Doomwood Forest. Right-click goblins to attack, and press Q / W / E / R for skills.
+2. You start in Etheryn Town. Right-click Seraphel and take *Goblin Trouble*.
+3. Walk right to the portal to Doomwood Forest. Right-click goblins to attack, and press Q / W / E / R for skills.
 4. Left-click another player to invite them to your party, then press **Join voice**.
 5. Left-click a player and choose **Challenge** to fight their party in The Ashen Arena.
 
@@ -116,7 +144,7 @@ Classes, rooms, quests, arena rules, voice chat and the full controls table are 
 ```
 ITE183_Lab4_MMORPG/
 ├── data/      accounts.json, created at run time (not in git)
-├── docs/      architecture, gameplay, sprites and state machines
+├── docs/      architecture, gameplay, sprites, state machines, README images (images/)
 ├── public/    page, client scripts (js/) and sprite sheets (sprites/)
 ├── server/    Express + Socket.IO server, sign-in, parties, matches, game data
 └── test/      node:test unit tests

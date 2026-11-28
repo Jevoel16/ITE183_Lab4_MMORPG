@@ -1,0 +1,51 @@
+size = [32, 32]
+symmetry = "horizontal"
+
+[palette]
+"." = "transparent"
+"k" = "#1a1220"
+"g" = "#f4c95d"
+"d" = "#8a5a2b"
+"s" = "#d8dee9"
+"S" = "#8a93a6"
+"v" = "#4b1f7a"
+"p" = "#8e44c9"
+"P" = "#c9a7ff"
+"w" = "#ffffff"
+
+[[frames]]
+name = "logo"
+rows = """
+k...............
+ksSk............
+.ksSk...........
+..ksSk..........
+...ksSk........k
+....ksSk......kg
+.....ksSk....kgv
+......ksSk..kgvP
+.......ksSkkgwPP
+........kskgwPPP
+.........kgvpPPP
+........kgvppPPP
+........kgvppPPP
+........kgvppPPP
+........kgvppPPP
+........kgvppPPP
+........kgvppppp
+........kgvppppp
+........kgvppppp
+........kgvppppp
+........kgvppppp
+.........kgvpppv
+..kgk...kskgvppv
+...kgk.ksSkkgvpv
+....kgksSk..kgvv
+.....kgk.....kgv
+...kdkkgk.....kg
+..kdk..kgk.....k
+.kdk....kgk.....
+kgk.............
+.k..............
+................
+"""
