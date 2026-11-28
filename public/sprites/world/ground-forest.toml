@@ -1,0 +1,30 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"g" = "#111108"
+"d" = "#0a0a04"
+"e" = "#1e1e08"
+
+[[frames]]
+name = "ground"
+rows = """
+eeeeeeeeeeeeeeee
+eeeeeeeeeeeeeeee
+ggdggggggggggggg
+gggdggdggggggggg
+gggdgggggggggggg
+ggggdggggggggggg
+gggggdgggggggggg
+gggggdgggggggggg
+ggggggdggggggggg
+ggggggdggggggggg
+gggggdgdgggggggg
+gggdgggdgggggggg
+ggggdddgdgdggggg
+ggggggggdggggggg
+gggggggggdgggggg
+dgdggggggdgggdgg
+"""

@@ -1,0 +1,25 @@
+size = [12, 12]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"a" = "#c8e8a0"
+"b" = "#90b870"
+
+[[frames]]
+name = "moon"
+rows = """
+............
+....aaaaa...
+...aaaaaaa..
+..aaaaaabaa.
+.aabbbaaaaaa
+.aabbbaaaaaa
+.aabbbaaaaaa
+.aaaaabbbaaa
+.aaaaabbbaaa
+..aaaabbbaa.
+...aaaaaaa..
+....aaaaa...
+"""

@@ -9,6 +9,11 @@
  * The class is named CanvasRenderer (not Renderer) so that the bare
  * identifier `Renderer` resolves to the window singleton below, not the class.
  */
+const WORLD_THEMES = ['market', 'town', 'forest', 'deep'];
+
+// Sky colour above the top of the sky tile, per theme
+const SKY_TOP = { market: '#2a1030', town: '#0d0520', forest: '#030308', deep: '#020102' };
+
 class CanvasRenderer {
     constructor(canvas) {
         this.canvas = canvas;
@@ -116,102 +121,39 @@ class CanvasRenderer {
     }
 
     // ─────────────────────────────────────────────
-    //  BACKGROUND
+    //  BACKGROUND (sprites in public/sprites/world)
     // ─────────────────────────────────────────────
     drawBackground(theme) {
         const { ctx, canvas } = this;
-        const W = canvas.width, H = canvas.height;
         const horizon = this._groundY();
+        const key = WORLD_THEMES.includes(theme) ? theme : 'town';
 
-        // Sky colours per theme
-        const skies = {
-            market: ['#2a1030', '#6a2a40', '#c0603a'],
-            town:   ['#0d0520', '#1a0a3a', '#4a2060'],
-            forest: ['#030308', '#0a0a1a', '#1a0a2e'],
-            deep:   ['#020102', '#100308', '#2a0810'],
-        };
-        const [c0, c1, c2] = skies[theme] || skies.town;
-        const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-        sky.addColorStop(0, c0);
-        sky.addColorStop(0.6, c1);
-        sky.addColorStop(1, c2);
-        ctx.fillStyle = sky;
-        ctx.fillRect(0, 0, W, H);
+        // Sky: 64x48 tile scaled to reach the horizon, top colour above it
+        const skyScale = Math.ceil(horizon / 48);
+        ctx.fillStyle = SKY_TOP[key];
+        ctx.fillRect(0, 0, canvas.width, horizon);
+        this._tileRow(`sky-${key}`, 0, skyScale, 0.1, horizon);
 
-        // Stars (not in the dense deep forest)
-        if (theme !== 'deep') {
-            for (let i = 0; i < 70; i++) {
-                const sx    = ((i * 523 + 91) % 1900) - this.camera.x * 0.1;
-                const sy    = (i * 197) % Math.max(60, horizon - 200);
-                const alpha = (theme === 'market' ? 0.25 : 0.4) + 0.5 * Math.abs(Math.sin(Date.now() / 1800 + i));
-                ctx.fillStyle = `rgba(255,255,220,${alpha})`;
-                ctx.fillRect(((sx % W) + W) % W, sy, 1.5, 1.5);
+        // Moon over the forests, then the far mountains / tree line
+        if (key === 'forest' || key === 'deep') {
+            const moon = Sprites.getSprite(`moon-${key}`, 0);
+            if (moon) {
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(moon, Math.round(canvas.width * 0.7 - this.camera.x * 0.05), 40, 48, 48);
             }
         }
-
-        // Theme-specific far layer
-        if (theme === 'town' || theme === 'market') {
-            this._drawMountains(horizon, theme === 'market' ? '#3a1830' : '#2a1040');
-        } else {
-            this._drawMoon(theme);
-            this._drawFarTrees(horizon, theme === 'deep' ? '#0a0204' : '#07070f');
-        }
+        this._tileRow(`far-${key}`, 0, 4, 0.25, horizon);
     }
 
-    /** Parallax mountain silhouettes */
-    _drawMountains(horizon, color) {
+    /** Repeat one sprite frame across the canvas, bottom edge at `bottom`, scrolled by `parallax`. */
+    _tileRow(key, frame, scale, parallax, bottom) {
+        const img = Sprites.getSprite(key, frame);
+        if (!img) return;
         const { ctx, canvas } = this;
-        const W = canvas.width;
-        const peaks = [0, 0.55, 0.35, 0.75, 0.45, 0.65, 0.3, 0.7, 0.4];
-        const offset = -(this.camera.x * 0.25) % 900;
-
-        // Repeat a 900px mountain strip across the screen
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(0, horizon);
-        for (let o = offset - 900; o < W + 900; o += 900) {
-            peaks.forEach((h, i) => ctx.lineTo(o + i * 112, horizon - h * 260));
-        }
-        ctx.lineTo(W, horizon);
-        ctx.closePath();
-        ctx.fill();
-    }
-
-    /** Moon for forest themes (green in Doomwood, red in the Deeper Forest) */
-    _drawMoon(theme) {
-        const { ctx } = this;
-        const mx = this.canvas.width * 0.7 - this.camera.x * 0.05;
-        const glow = theme === 'deep' ? '255,40,40' : '50,200,80';
-
-        // Soft halo then the disc
-        const g = ctx.createRadialGradient(mx, 70, 0, mx, 70, 180);
-        g.addColorStop(0, `rgba(${glow},0.15)`);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(mx - 180, 0, 360, 260);
-        ctx.save();
-        ctx.fillStyle   = theme === 'deep' ? '#e0a090' : '#c8e8a0';
-        ctx.shadowColor = theme === 'deep' ? '#ff3030' : '#40ff60';
-        ctx.shadowBlur  = 20;
-        ctx.beginPath(); ctx.arc(mx, 70, 22, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-    }
-
-    /** Distant tree line silhouette */
-    _drawFarTrees(horizon, color) {
-        const { ctx, canvas } = this;
-        const offset = -(this.camera.x * 0.3) % 60;
-
-        // Row of triangular pines
-        ctx.fillStyle = color;
-        for (let x = offset - 60; x < canvas.width + 60; x += 60) {
-            const h = 120 + ((Math.abs(Math.floor((x - offset) / 60)) * 37) % 70);
-            ctx.beginPath();
-            ctx.moveTo(x, horizon);
-            ctx.lineTo(x + 30, horizon - h);
-            ctx.lineTo(x + 60, horizon);
-            ctx.fill();
-        }
+        const w = img.width * scale, h = img.height * scale;
+        const offset = -Math.round(this.camera.x * parallax) % w;
+        ctx.imageSmoothingEnabled = false;
+        for (let x = offset - w; x < canvas.width + w; x += w) ctx.drawImage(img, x, bottom - h, w, h);
     }
 
     // ─────────────────────────────────────────────
@@ -221,41 +163,10 @@ class CanvasRenderer {
         const { ctx, canvas } = this;
         const W = canvas.width;
         const gy = this._groundY();
-        const theme = room.theme;
+        const key = WORLD_THEMES.includes(room.theme) ? room.theme : 'town';
 
-        // Fill
-        const fills = { market: '#4a3420', town: '#3a2510', forest: '#111108', deep: '#0c0606' };
-        ctx.fillStyle = fills[theme] || fills.town;
-        ctx.fillRect(0, gy, W, canvas.height - gy);
-
-        // Paved themes get brick lines
-        if (theme === 'town' || theme === 'market') {
-            ctx.strokeStyle = theme === 'market' ? '#3a2614' : '#2a1808';
-            ctx.lineWidth = 1;
-            for (let y = gy; y < canvas.height; y += 20) {
-                const row = Math.floor((y - gy) / 20);
-                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-                for (let x = -(this.camera.x % 40) - 40 + (row % 2) * 20; x < W + 40; x += 40) {
-                    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 20); ctx.stroke();
-                }
-            }
-        } else {
-            // Forest roots
-            ctx.strokeStyle = theme === 'deep' ? '#200808' : '#1a1204';
-            ctx.lineWidth = 2;
-            for (let wx = 100; wx < room.width; wx += 260) {
-                const sx = wx - this.camera.x;
-                ctx.beginPath();
-                ctx.moveTo(sx, gy);
-                ctx.bezierCurveTo(sx - 30, gy + 15, sx + 20, gy + 25, sx + 40, gy + 40);
-                ctx.stroke();
-            }
-        }
-
-        // Top edge highlight
-        const edges = { market: '#7a5430', town: '#5a3820', forest: '#1e1e08', deep: '#2a0c0c' };
-        ctx.fillStyle = edges[theme] || edges.town;
-        ctx.fillRect(0, gy, W, 4);
+        // 16x16 tile at 2x, scrolled with the world
+        for (let y = gy; y < canvas.height; y += 32) this._tileRow(`ground-${key}`, 0, 2, 1, y + 32);
 
         // Darken everything outside the room's bounds
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -274,182 +185,73 @@ class CanvasRenderer {
     //  PROPS (per-theme scenery)
     // ─────────────────────────────────────────────
     drawProps(room) {
+        const t = Date.now();
         switch (room.theme) {
             case 'market':
-                this._drawLanternString(room);
+                for (let wx = 150; wx < room.width; wx += 300) this._prop('lantern-string', Math.floor(t / 500), wx, 3, 190);
                 (room.npcs || []).forEach(n => this._drawStall(n));
                 break;
             case 'town':
-                this._drawTownHall();
-                this._drawTorches([200, 900, 1300]);
-                this._drawFountain(1000);
+                this._prop('town-hall', 0, 170);
+                this._drawSignText('ETHERYN TOWN HALL', 170 - this.camera.x, this._groundY() - 164);
+                [200, 900, 1300].forEach(wx => this._drawTorch(wx));
+                this._prop('fountain', Math.floor(t / 300), 1000);
                 break;
             case 'forest':
-                this._drawDeadTrees([260, 560, 820, 1060, 1290, 1520], '#2a1808');
+                [260, 560, 820, 1060, 1290, 1520].forEach(wx => this._prop('dead-tree-forest', 0, wx));
                 this._drawFog('rgba(10,60,30,0.35)');
-                this._drawSkulls([380, 760, 1250]);
+                [380, 760, 1250].forEach(wx => this._prop('skull', 0, wx, 2));
                 break;
             case 'deep':
-                this._drawDeadTrees([200, 380, 560, 720, 1350, 1500], '#1a0606');
+                [200, 380, 560, 720, 1350, 1500].forEach(wx => this._prop('dead-tree-deep', 0, wx));
                 this._drawGlowingEyes();
                 this._drawFog('rgba(70,10,10,0.4)');
-                this._drawSkulls([300, 650, 900, 1300, 1420]);
-                this._drawThrone(1100);
+                [300, 650, 900, 1300, 1420].forEach(wx => this._prop('skull', 0, wx, 2));
+                this._prop('throne', 0, 1100);
                 break;
         }
     }
 
-    _drawTownHall() {
+    /** Draw a world sprite centred on world x `wx`, feet on the ground (raised by `lift` px). */
+    _prop(key, frame, wx, scale = 3, lift = 0) {
+        const img = Sprites.getSprite(key, frame);
+        if (!img) return;
+        const w = img.width * scale, h = img.height * scale;
+        const sx = Math.round(wx - this.camera.x - w / 2);
+        if (sx > this.canvas.width || sx + w < 0) return;
+        this.ctx.imageSmoothingEnabled = false;
+        this.ctx.drawImage(img, sx, this._groundY() - lift - h, w, h);
+    }
+
+    /** Dark text centred on a sprite's blank sign board. */
+    _drawSignText(text, sx, sy) {
         const { ctx } = this;
-        const sx = 60 - this.camera.x;
-        const sy = this._groundY() - 180;
-
-        // Body, roof, door, windows
-        ctx.fillStyle = '#3a2c1c';
-        ctx.fillRect(sx, sy, 220, 180);
-        ctx.fillStyle = '#5a2010';
-        ctx.beginPath();
-        ctx.moveTo(sx - 10, sy); ctx.lineTo(sx + 110, sy - 60); ctx.lineTo(sx + 230, sy);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#1a0c04';
-        ctx.fillRect(sx + 85, sy + 110, 50, 70);
-        ctx.fillStyle = '#ffd060';
-        ctx.globalAlpha = 0.7 + 0.15 * Math.sin(Date.now() / 900);
-        ctx.fillRect(sx + 20, sy + 30, 40, 35);
-        ctx.fillRect(sx + 160, sy + 30, 40, 35);
-        ctx.globalAlpha = 1;
-
-        // Sign
-        ctx.fillStyle = '#c89040';
-        ctx.font = 'bold 11px serif';
+        ctx.fillStyle = '#1a0a04';
+        ctx.font = 'bold 11px Cinzel, serif';
         ctx.textAlign = 'center';
-        ctx.fillText('ETHERYN TOWN HALL', sx + 110, sy - 10);
+        ctx.fillText(text, sx, sy);
     }
 
-    _drawTorches(xs) {
-        const { ctx } = this;
-        const t = Date.now() / 1000;
-        const gy = this._groundY();
-
-        xs.forEach(wx => {
-            const sx = wx - this.camera.x;
-            const sy = gy - 60;
-
-            // Glow, pole, flame
-            const pulse = 0.18 + 0.07 * Math.sin(t * 2.5 + wx);
-            const grd = ctx.createRadialGradient(sx, sy, 0, sx, sy, 120);
-            grd.addColorStop(0, `rgba(255,160,40,${pulse})`);
-            grd.addColorStop(1, 'rgba(255,80,0,0)');
-            ctx.fillStyle = grd;
-            ctx.fillRect(sx - 120, sy - 120, 240, 240);
-            ctx.strokeStyle = '#5a3010';
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, gy); ctx.stroke();
-            const fl = 8 + 3 * Math.sin(t * 8 + wx);
-            ctx.fillStyle = '#ff8000';
-            ctx.beginPath(); ctx.ellipse(sx, sy - fl / 2, 5, fl, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#ffff60';
-            ctx.beginPath(); ctx.arc(sx, sy - 3, 3, 0, Math.PI * 2); ctx.fill();
-        });
-    }
-
-    _drawFountain(wx) {
+    /** Torch sprite with a warm light pool around the flame. */
+    _drawTorch(wx) {
         const { ctx } = this;
         const sx = wx - this.camera.x;
-        const gy = this._groundY();
-        const t  = Date.now() / 300;
-
-        // Basin, pillar, water arcs
-        ctx.fillStyle = '#5a5060';
-        ctx.fillRect(sx - 60, gy - 30, 120, 30);
-        ctx.fillRect(sx - 8, gy - 75, 16, 45);
-        ctx.strokeStyle = 'rgba(120,180,255,0.7)';
-        ctx.lineWidth = 2;
-        for (let i = -1; i <= 1; i += 2) {
-            ctx.beginPath();
-            ctx.moveTo(sx, gy - 75);
-            ctx.quadraticCurveTo(sx + i * 30, gy - 100 + Math.sin(t) * 3, sx + i * 48, gy - 30);
-            ctx.stroke();
-        }
+        const sy = this._groundY() - 60;
+        const pulse = 0.18 + 0.07 * Math.sin(Date.now() / 400 + wx);
+        const grd = ctx.createRadialGradient(sx, sy, 0, sx, sy, 120);
+        grd.addColorStop(0, `rgba(255,160,40,${pulse})`);
+        grd.addColorStop(1, 'rgba(255,80,0,0)');
+        ctx.fillStyle = grd;
+        ctx.fillRect(sx - 120, sy - 120, 240, 240);
+        this._prop('torch', Math.floor(Date.now() / 160), wx);
     }
 
-    _drawLanternString(room) {
-        const { ctx } = this;
-        const gy = this._groundY();
-        const t  = Date.now() / 1000;
-
-        // Rope sagging between poles every 300px, with lanterns
-        ctx.strokeStyle = '#2a1a10';
-        ctx.lineWidth = 2;
-        for (let wx = 0; wx < room.width; wx += 300) {
-            const a = wx - this.camera.x, b = a + 300;
-            ctx.beginPath();
-            ctx.moveTo(a, gy - 230);
-            ctx.quadraticCurveTo(a + 150, gy - 190, b, gy - 230);
-            ctx.stroke();
-            for (let k = 1; k <= 3; k++) {
-                const lx = a + k * 75;
-                const ly = gy - 230 + 40 * (1 - Math.pow((k * 75 - 150) / 150, 2)) * 0.5 + 10;
-                ctx.fillStyle = `rgba(255,${150 + k * 20},60,${0.75 + 0.2 * Math.sin(t * 3 + k + wx)})`;
-                ctx.beginPath(); ctx.arc(lx, ly, 6, 0, Math.PI * 2); ctx.fill();
-            }
-        }
-    }
-
-    /** Market stall behind a shopkeeper NPC, colour-coded by shop type */
+    /** Market stall sprite behind a shopkeeper, coloured by shop type, with its sign. */
     _drawStall(npc) {
-        const { ctx } = this;
-        const sx = npc.x - this.camera.x;
-        const gy = this._groundY();
-        const colors = { weapon: '#a03020', armor: '#3050a0', consumable: '#308040' };
-        const labels = { weapon: '⚔ WEAPONS', armor: '🛡 ARMOR', consumable: '🧪 POTIONS' };
-        const awning = colors[npc.shop] || '#806040';
-
-        // Counter and posts
-        ctx.fillStyle = '#5a3a1c';
-        ctx.fillRect(sx - 90, gy - 150, 8, 150);
-        ctx.fillRect(sx + 82, gy - 150, 8, 150);
-        ctx.fillStyle = '#6a4424';
-        ctx.fillRect(sx - 95, gy - 45, 190, 45);
-
-        // Striped awning
-        for (let i = 0; i < 8; i++) {
-            ctx.fillStyle = i % 2 === 0 ? awning : '#e8d8b0';
-            ctx.fillRect(sx - 100 + i * 25, gy - 175, 25, 30);
-        }
-
-        // Sign
-        ctx.fillStyle = '#c89040';
-        ctx.fillRect(sx - 55, gy - 205, 110, 24);
-        ctx.fillStyle = '#1a0a04';
-        ctx.font = 'bold 12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(labels[npc.shop] || 'SHOP', sx, gy - 188);
-    }
-
-    _drawDeadTrees(xs, color) {
-        const { ctx } = this;
-        const baseY = this._groundY();
-
-        xs.forEach((wx, i) => {
-            const sx = wx - this.camera.x;
-            const bx = sx + (i % 3 - 1) * 8, by = baseY - 140;
-
-            // Trunk + forked branches
-            ctx.save();
-            ctx.strokeStyle = color;
-            ctx.lineCap = 'round';
-            ctx.lineWidth = 8;
-            ctx.beginPath(); ctx.moveTo(sx, baseY); ctx.lineTo(bx, by); ctx.stroke();
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - 40, by - 40); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 35, by - 35); ctx.stroke();
-            ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(bx - 40, by - 40); ctx.lineTo(bx - 60, by - 62); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(bx - 40, by - 40); ctx.lineTo(bx - 22, by - 68); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(bx + 35, by - 35); ctx.lineTo(bx + 55, by - 62); ctx.stroke();
-            ctx.restore();
-        });
+        const labels = { weapon: 'WEAPONS', armor: 'ARMOR', consumable: 'POTIONS' };
+        const shop = labels[npc.shop] ? npc.shop : 'weapon';
+        this._prop(`stall-${shop}`, 0, npc.x);
+        this._drawSignText(labels[shop], npc.x - this.camera.x, this._groundY() - 167);
     }
 
     _drawFog(color) {
@@ -462,53 +264,14 @@ class CanvasRenderer {
         ctx.fillRect(0, gy - 70, canvas.width, 70);
     }
 
-    _drawSkulls(xs) {
-        const { ctx } = this;
-        const gy = this._groundY();
-
-        xs.forEach(wx => {
-            const sx = wx - this.camera.x;
-            const sy = gy - 10;
-            ctx.fillStyle = '#c0c0a0';
-            ctx.beginPath(); ctx.arc(sx, sy - 4, 9, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#101010';
-            ctx.fillRect(sx - 6, sy - 6, 4, 4);
-            ctx.fillRect(sx + 2, sy - 6, 4, 4);
-            ctx.fillStyle = '#b0b090';
-            ctx.fillRect(sx - 5, sy + 3, 10, 5);
-        });
-    }
-
     _drawGlowingEyes() {
-        const { ctx } = this;
-        const gy = this._groundY();
-        const t  = Date.now() / 1000;
+        const t = Date.now() / 1000;
 
         // Pairs of red eyes blinking in the dark
         [150, 470, 640, 980, 1450].forEach((wx, i) => {
-            if (Math.sin(t * 0.7 + i * 2) < -0.6) return;  // blink
-            const sx = wx - this.camera.x;
-            const sy = gy - 170 - (i % 3) * 25;
-            ctx.fillStyle = 'rgba(255,40,40,0.8)';
-            ctx.fillRect(sx - 6, sy, 4, 2);
-            ctx.fillRect(sx + 2, sy, 4, 2);
+            const shut = Math.sin(t * 0.7 + i * 2) < -0.6;
+            this._prop('eyes', shut ? 'shut' : 'open', wx, 2, 170 + (i % 3) * 25);
         });
-    }
-
-    _drawThrone(wx) {
-        const { ctx } = this;
-        const sx = wx - this.camera.x;
-        const gy = this._groundY();
-
-        // Crude bone-and-wood throne behind the Goblin King
-        ctx.fillStyle = '#2a1408';
-        ctx.fillRect(sx - 70, gy - 190, 140, 190);
-        ctx.fillStyle = '#3a1c0c';
-        ctx.fillRect(sx - 85, gy - 90, 170, 90);
-        ctx.fillStyle = '#c0b090';
-        for (let i = -2; i <= 2; i++) {
-            ctx.beginPath(); ctx.arc(sx + i * 28, gy - 195, 9, 0, Math.PI * 2); ctx.fill();
-        }
     }
 
     // ─────────────────────────────────────────────
@@ -522,8 +285,7 @@ class CanvasRenderer {
         ['left', 'right'].forEach(side => {
             const dest = room.exits?.[side];
             if (!dest) return;
-            const wx = side === 'left' ? 40 : room.width - 40;
-            const sx = wx - this.camera.x;
+            const wx = side === 'left' ? 70 : room.width - 70;
 
             // Edge glow showing the path continues
             const edgeX = side === 'left' ? -this.camera.x : room.width - this.camera.x;
@@ -533,17 +295,10 @@ class CanvasRenderer {
             ctx.fillStyle = g;
             ctx.fillRect(Math.min(edgeX, edgeX + (side === 'left' ? 60 : -60)), gy - 140, 60, 140);
 
-            // Post and arrow board
-            ctx.fillStyle = '#5a3a1c';
-            ctx.fillRect(sx - 3, gy - 90, 6, 90);
+            // Signpost sprite with the destination on its board
+            this._prop('signpost', 0, wx);
             const label = `${side === 'left' ? '◀ ' : ''}${roomNames[dest] || dest}${side === 'right' ? ' ▶' : ''}`;
-            ctx.font = 'bold 11px Cinzel, serif';
-            const w = ctx.measureText(label).width + 16;
-            ctx.fillStyle = '#8a6030';
-            ctx.fillRect(sx - w / 2, gy - 100, w, 20);
-            ctx.fillStyle = '#1a0a04';
-            ctx.textAlign = 'center';
-            ctx.fillText(label, sx, gy - 86);
+            this._drawSignText(label, wx - this.camera.x, gy - 102 + 18);
         });
     }
 
@@ -551,42 +306,22 @@ class CanvasRenderer {
         const { ctx } = this;
         const sx = portal.x - this.camera.x;
         const sy = this._groundY() - 70;
-        const t  = Date.now() / 1000;
-        const r  = 40;
-        const colA = '#9040ff', colB = '#c080ff';
 
-        // Pulsing glow
-        ctx.save();
-        ctx.globalAlpha = (hovered ? 0.55 : 0.35) + 0.15 * Math.sin(t * 3);
-        ctx.fillStyle = colA;
-        ctx.beginPath(); ctx.ellipse(sx, sy, r * 0.75 + 10, r + 12, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-
-        // Swirl arcs
-        for (let i = 0; i < 4; i++) {
-            const angle = t * 2 + (Math.PI / 2) * i;
+        // Brighter while hovered, then the animated swirl sprite
+        if (hovered) {
             ctx.save();
-            ctx.strokeStyle = i % 2 === 0 ? colA : colB;
-            ctx.lineWidth = 4;
-            ctx.globalAlpha = 0.85;
-            ctx.beginPath();
-            ctx.ellipse(sx, sy, (r - i * 4) * 0.75, r - i * 4, 0, angle, angle + Math.PI * 0.7);
-            ctx.stroke();
+            ctx.globalAlpha = 0.35;
+            ctx.fillStyle = '#9040ff';
+            ctx.beginPath(); ctx.ellipse(sx, sy - 10, 46, 60, 0, 0, Math.PI * 2); ctx.fill();
             ctx.restore();
         }
-
-        // Dark centre
-        ctx.save();
-        ctx.fillStyle = '#000020';
-        ctx.globalAlpha = 0.85;
-        ctx.beginPath(); ctx.ellipse(sx, sy, (r - 12) * 0.75, r - 12, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        this._prop('portal', Math.floor(Date.now() / 120), portal.x);
 
         // Label
-        ctx.fillStyle = colB;
+        ctx.fillStyle = '#c080ff';
         ctx.font = 'bold 12px Cinzel, serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`✦ ${roomNames[portal.to] || portal.label} ✦`, sx, sy - r - 12);
+        ctx.fillText(`✦ ${roomNames[portal.to] || portal.label} ✦`, sx, sy - 52);
     }
 
     // ─────────────────────────────────────────────

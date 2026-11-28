@@ -1,0 +1,81 @@
+size = [74, 62]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"w" = "#3a2c1c"
+"W" = "#2a1e12"
+"r" = "#5a2010"
+"R" = "#40160a"
+"d" = "#1a0c04"
+"y" = "#ffd060"
+"g" = "#c89040"
+
+[[frames]]
+name = "town-hall"
+rows = """
+..................................kRRRk...................................
+................................kkrrrrrkk.................................
+..............................kkrrrrrrrrrkk...............................
+.............................kRRRRRRRRRRRRRk..............................
+...........................kkrrrrrrrrrrrrrrrkk............................
+.........................kkrrrrrrrrrrrrrrrrrrrkk..........................
+........................kRRRRRRRRRRRRRRRRRRRRRRRk.........................
+......................kkrrrrrrrrrrrrrrrrrrrrrrrrrkk.......................
+....................kkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkk.....................
+...................kRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRk....................
+.................kkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkk..................
+...............kkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkk................
+..............kRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRk...............
+............kkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkk.............
+..........kkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkk...........
+.........kRRRRRRRRRRRRRRggggggggggggggggggggggggggRRRRRRRRRRRRRk..........
+.......kkrrrrrrrrrrrrrrrggggggggggggggggggggggggggrrrrrrrrrrrrrrkk........
+.....kkrrrrrrrrrrrrrrrrrggggggggggggggggggggggggggrrrrrrrrrrrrrrrrkk......
+....kRRRRRRRRRRRRRRRRRRRggggggggggggggggggggggggggRRRRRRRRRRRRRRRRRRk.....
+..kkrrrrrrrrrrrrrrrrrrrrggggggggggggggggggggggggggrrrrrrrrrrrrrrrrrrrkk...
+kkrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrkk.
+RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRk
+kkkwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwkk.
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwyyyyyWWyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyyyyyWWyyyyywwwwk..
+..kwwwwwyyyyyWWyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyyyyyWWyyyyywwwwk..
+..kWWWWWyyyyyWWyyyyyWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWyyyyyWWyyyyyWWWWk..
+..kwwwwwyyyyyWWyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyyyyyWWyyyyywwwwk..
+..kwwwwwyyyyyWWyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyyyyyWWyyyyywwwwk..
+..kwwwwwWWWWWWWWWWWWwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwWWWWWWWWWWWWwwwwk..
+..kwwwwwyyyyyWWyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyyyyyWWyyyyywwwwk..
+..kwwwwwyyyyyWWyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyyyyyWWyyyyywwwwk..
+..kWWWWWyyyyyWWyyyyyWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWyyyyyWWyyyyyWWWWk..
+..kwwwwwyyyyyWWyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyyyyyWWyyyyywwwwk..
+..kwwwwwyyyyyWWyyyyywwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwyyyyyWWyyyyywwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kWWWWWWWWWWWWWWWWWWWWWWWWWWdddddddWWdddddddWWWWWWWWWWWWWWWWWWWWWWWWWWk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kWWWWWWWWWWWWWWWWWWWWWWWWWWdddddddWWdddddddWWWWWWWWWWWWWWWWWWWWWWWWWWk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kWWWWWWWWWWWWWWWWWWWWWWWWWWdddddddWWdddddddWWWWWWWWWWWWWWWWWWWWWWWWWWk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+..kwwwwwwwwwwwwwwwwwwwwwwwwwwdddddddWWdddddddwwwwwwwwwwwwwwwwwwwwwwwwwwk..
+"""

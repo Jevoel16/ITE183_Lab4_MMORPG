@@ -1,0 +1,77 @@
+size = [66, 60]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"b" = "#5a3a1c"
+"B" = "#6a4424"
+"c" = "#e8d8b0"
+"g" = "#c89040"
+"x" = "#308040"
+
+[[frames]]
+name = "stall"
+rows = """
+.............kggggggggggggggggggggggggggggggggggggggk.............
+.............kggggggggggggggggggggggggggggggggggggggk.............
+.............kggggggggggggggggggggggggggggggggggggggk.............
+.............kggggggggggggggggggggggggggggggggggggggk.............
+.............kggggggggggggggggggggggggggggggggggggggk.............
+.............kggggggggggggggggggggggggggggggggggggggk.............
+.............kggggggggggggggggggggggggggggggggggggggk.............
+.............kggggggggggggggggggggggggggggggggggggggk.............
+..............kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..............
+.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+kxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxccccccccxxxxxxxxcccccccck
+.kkbxbkkkkkkckkkkkkkxkkkkkkkckkkkkkkxkkkkkkkckkkkkkkxkkkkkkkcbbkk.
+..kbbbk.....k.......k.......k.......k.......k.......k......kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+..kbbbk....................................................kbbbk..
+.kkbbbkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkbbbkk.
+kbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbk
+kbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+kBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBk
+"""
