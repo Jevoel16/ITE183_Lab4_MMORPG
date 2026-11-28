@@ -1,6 +1,6 @@
 # Realms of Etheryn: Browser MMORPG
 
-ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that runs in the browser. Players sign in with Google or GitHub, pick a class, explore rooms, fight goblins together, take quests, trade at shops, and duel each other. The hero is saved to the account, so it is still there on the next visit.
+ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that runs in the browser. Players sign in with Google or GitHub, pick a class, explore rooms, fight goblins together, take quests, trade at shops, and fight each other in arena matches (1v1 up to 4v4). The hero is saved to the account, so it is still there on the next visit.
 
 ## Tech stack
 | Layer | Technology |
@@ -101,12 +101,25 @@ The options live in `server/gameData.js` (`SKIN_TONES`, `HAIR_COLORS`, `ORIGINS`
 | Etheryn Town | yes | Seraphel (quest giver), portal to Doomwood Forest |
 | Doomwood Forest | no | Goblins |
 | Deeper Forest | no | Goblins and the Goblin King boss |
+| The Ashen Arena | no | Arena matches only; each match gets its own copy |
 
 **Quests** (a chain from Seraphel):
 1. *Goblin Trouble*: defeat 3 Goblins.
 2. *Crown of Rot*: defeat the Goblin King (unlocked by quest 1).
 
-**Social:** chat, emotes (`/wave`, `/bow`, `/dance`, `/laugh`, `/cry`, `/cheer`), inspecting other players, parties with voice chat, and 1-v-1 duels (request → accept/decline).
+**Social:** chat, emotes (`/wave`, `/bow`, `/dance`, `/laugh`, `/cry`, `/cheer`), inspecting other players, parties with voice chat, and arena matches between parties.
+
+## Arena matches
+Left-click a player and choose **Challenge**, and the hero walks up and sends it. Each side is the player's party, or just the player when they're solo, so a party of 2 against a party of 2 is a 2v2. Both sides must be the same size (up to 4v4), in the same room, standing, and not already in a match. The challenged player answers for their side with Accept / Decline, and a challenge they don't answer expires after 20 seconds.
+
+On accept, the server saves where everyone stood, heals them to full and moves both sides into their own copy of **The Ashen Arena** (`arena:<matchId>`), team one on the left and team two on the right. After a 3-second countdown with no moving or attacking, the fight starts:
+
+- Only the other side can be hurt. Heals, buffs and Revive work on your own side only.
+- A player dropped to 0 HP is down until a teammate revives them or the match ends. There's no respawn timer in the arena.
+- The match ends when everyone on one side is down or has left (a forfeit).
+- Everyone is healed and sent back to where they stood, and each winner gets 25 gold.
+
+The match rules live in `server/match.js`: the state machine, teams, spawn spots and the end check. The arena is a room template in `server/gameData.js`, with no exits or portals, and its sprites are in `public/sprites/world/` (`sky-arena`, `far-arena`, `ground-arena`, `arena-banner`).
 
 ## Parties and voice chat
 Left-click a player and choose **Invite to party**. They get an Accept / Decline prompt (invites expire after 30 seconds). A party holds up to 4 players and is led by whoever sent the first invite. The leader can remove members, and if the leader leaves, the next member takes over. A party left with one player disbands. Parties live in memory, so signing out or closing the tab leaves the party.
@@ -126,8 +139,8 @@ Browsers only allow the microphone on `https://` pages or `localhost`, so voice 
 | Input | Action |
 |---|---|
 | A / D or ← / → | Move |
-| Right-click | Walk to the spot, attack a monster or your duel opponent, talk to an NPC, use a portal |
-| Left-click a player | Open their menu (inspect / duel) |
+| Right-click | Walk to the spot, attack a monster or an arena enemy, talk to an NPC, use a portal |
+| Left-click a player | Open their menu (challenge / invite to party / inspect) |
 | Q / W / E / R | Class skills 1–4. Self and area skills cast at once; targeted skills start aiming |
 | Left-click while aiming | Cast on that target (the hero walks into range first) |
 | Right-click or Esc while aiming | Put the skill away |
@@ -139,7 +152,7 @@ Browsers only allow the microphone on `https://` pages or `localhost`, so voice 
 | Enter | Focus chat (Enter again sends) |
 | Esc | Leave chat, close panels, cancel the current action |
 
-While a skill is aimed, its slot is outlined, a dashed ring on the ground shows its range, and only valid targets light up on hover. Enemy skills take live monsters or your duel opponent. Heals take any standing player not fighting someone else, yourself included. Revive takes only fallen players. The aim machine and the target check live in `public/js/targeting.js`.
+While a skill is aimed, its slot is outlined, a dashed ring on the ground shows its range, and only valid targets light up on hover. Enemy skills take live monsters or players on the other side of your arena match. Heals take any standing player on your side, yourself included. Revive takes only fallen players. The aim machine and the target check live in `public/js/targeting.js`.
 
 ## Project structure
 ```
@@ -157,6 +170,7 @@ ITE183_Lab4_MMORPG/
 │   ├── config.js      Reads and checks the .env settings at start-up
 │   ├── hero.js        Checks a new hero and gives its origin gifts
 │   ├── party.js       Parties, party invites and the voice relay check
+│   ├── match.js       Arena match state machine, teams and spawn spots
 │   ├── gameData.js    Static data: ITEMS, CLASSES, SKILLS, QUESTS, ROOMS, MONSTER_TEMPLATES, spawns
 │   └── utils.js       Shared helpers
 └── public/
@@ -215,9 +229,9 @@ Item icons live at `public/sprites/items/<item id>.toml` and `-sheet.png`, so a 
 ## Socket.IO events
 The socket only connects after sign-in; the server refuses a handshake without a valid session cookie.
 
-**Client → server:** `player:join`, `player:move`, `player:skill`, `player:emote`, `player:inspect`, `player:respawn`, `combat:attack`, `room:change`, `chat:send`, `inventory:use`, `inventory:equip`, `shop:buy`, `quest:accept`, `quest:complete`, `duel:request`, `duel:accept`, `duel:decline`, `party:invite`, `party:accept`, `party:decline`, `party:leave`, `party:kick`, `voice:join`, `voice:leave`, `voice:mute`, `voice:signal`
+**Client → server:** `player:join`, `player:move`, `player:skill`, `player:emote`, `player:inspect`, `player:respawn`, `combat:attack`, `room:change`, `chat:send`, `inventory:use`, `inventory:equip`, `shop:buy`, `quest:accept`, `quest:complete`, `match:challenge`, `match:accept`, `match:decline`, `party:invite`, `party:accept`, `party:decline`, `party:leave`, `party:kick`, `voice:join`, `voice:leave`, `voice:mute`, `voice:signal`
 
-**Server → client** (main ones): `game:state`, `player:joined` / `player:left` / `player:moved`, `combat:damage`, `monster:died` / `monster:respawned` / `monsters:moved`, `player:levelup`, `player:xpGold`, `quest:accepted` / `quest:completed`, `shop:bought`, `inventory:updated`, `duel:started` / `duel:ended`, `boss:defeated`, `party:updated` / `party:invited` / `party:inviteSent` / `party:declined`, `voice:peers` / `voice:joined` / `voice:left` / `voice:signal`, `chat:message` / `chat:system`, and `error:*` for rejected actions (`error:join` when a new hero fails a check).
+**Server → client** (main ones): `game:state`, `player:joined` / `player:left` / `player:moved`, `combat:damage`, `monster:died` / `monster:respawned` / `monsters:moved`, `player:levelup`, `player:xpGold`, `quest:accepted` / `quest:completed`, `shop:bought`, `inventory:updated`, `match:challenged` / `match:sent` / `match:declined` / `match:started` / `match:ended`, `boss:defeated`, `party:updated` / `party:invited` / `party:inviteSent` / `party:declined`, `voice:peers` / `voice:joined` / `voice:left` / `voice:signal`, `chat:message` / `chat:system`, and `error:*` for rejected actions (`error:join` when a new hero fails a check).
 
 The full list is in the header comment of `public/js/network.js`.
 

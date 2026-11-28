@@ -9,10 +9,10 @@
  * The class is named CanvasRenderer (not Renderer) so that the bare
  * identifier `Renderer` resolves to the window singleton below, not the class.
  */
-const WORLD_THEMES = ['market', 'town', 'forest', 'deep'];
+const WORLD_THEMES = ['market', 'town', 'forest', 'deep', 'arena'];
 
 // Sky colour above the top of the sky tile, per theme
-const SKY_TOP = { market: '#2a1030', town: '#0d0520', forest: '#030308', deep: '#020102' };
+const SKY_TOP = { market: '#2a1030', town: '#0d0520', forest: '#030308', deep: '#020102', arena: '#1a0a14' };
 
 class CanvasRenderer {
     constructor(canvas) {
@@ -91,7 +91,7 @@ class CanvasRenderer {
      * @param {string|null} s.targetId   Currently targeted entity
      * @param {string|null} s.hoverId    Entity under the mouse
      * @param {object} s.npcMarkers  npcId → '!' | '?'
-     * @param {string[]} s.duelIds   Both duelists' ids (or empty)
+     * @param {string[]} s.duelIds   Arena enemies' ids (or empty), marked with ⚔
      */
     render(s) {
         const { ctx } = this;
@@ -209,6 +209,9 @@ class CanvasRenderer {
                 this._drawFog('rgba(70,10,10,0.4)');
                 [300, 650, 900, 1300, 1420].forEach(wx => this._prop('skull', 0, wx, 2));
                 this._prop('throne', 0, 1100);
+                break;
+            case 'arena':
+                [120, 520, 1080, 1480].forEach(wx => this._prop('arena-banner', Math.floor(t / 700), wx));
                 break;
         }
     }
@@ -588,7 +591,7 @@ class CanvasRenderer {
         ctx.fillStyle = hpPct > 0.5 ? '#20c020' : hpPct > 0.25 ? '#e0a020' : '#e02020';
         ctx.fillRect(sx - hpW / 2, sy - 121, hpW * hpPct, 5);
 
-        // Crossed swords over duelists
+        // Crossed swords over arena enemies
         if (s.duelIds?.includes(p.id)) {
             ctx.font = '18px sans-serif';
             ctx.fillText('⚔️', sx, sy - 160);

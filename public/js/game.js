@@ -28,8 +28,7 @@ class GameController {
             inventory:       [],
             equipment:       { weapon: null, armor: null },
             action:          null,      // current click intent (see _updateAction)
-            duelOpponentId:  null,
-            duelIds:         [],        // both duelists' ids, for the ⚔ marker
+            match:           null,      // { id, teams: [[ids], [ids]], myTeam, startsAt } while in the arena
             hoverId:         null,
             aim:             NOT_AIMING,  // click-to-cast state (see targeting.js)
         };
@@ -308,7 +307,7 @@ class GameController {
         const S = this.state;
         const inMyParty = S.party?.members.some(m => m.id === hit.id);
         UI.showPlayerMenu(e.clientX, e.clientY, hit.entity, {
-            onDuel:    () => { this.state.action = { type: 'player', id: hit.id }; },
+            onChallenge: () => { this.state.action = { type: 'player', id: hit.id }; },
             onInspect: () => Network.inspectPlayer(hit.id),
             onInvite:  inMyParty ? null : () => Network.inviteToParty(hit.id),
         });
@@ -347,9 +346,15 @@ class GameController {
     _targetContext() {
         const S = this.state;
         return {
-            enemyIds:   S.duelOpponentId ? [S.duelOpponentId] : [],
-            blockedIds: S.duelIds.filter(id => id !== S.selfId && id !== S.duelOpponentId),
+            enemyIds:   this._enemyIds(),
+            blockedIds: [],   // other matches run in their own arena rooms
         };
+    }
+
+    /** Ids on the other side of our arena match (empty outside one). */
+    _enemyIds() {
+        const m = this.state.match;
+        return m ? m.teams[1 - m.myTeam] : [];
     }
 
     _setAim(event) {
@@ -398,7 +403,7 @@ class GameController {
             hoverId:    this.state.hoverId,
             aimRange:   this.state.aim.status === AimStatus.AIMING ? this.state.skills[this.state.aim.skillIndex]?.range ?? null : null,
             npcMarkers: this._npcMarkers(),
-            duelIds:    this.state.duelIds,
+            duelIds:    this._enemyIds(),
         });
 
         requestAnimationFrame(ts => this._loop(ts));
@@ -425,7 +430,7 @@ class GameController {
         if (self.downed) { this.state.action = null; return; }
 
         // Stunned players and duelists in the countdown freeze in place
-        if (this._isStunned(self) || this._inDuelCountdown(self)) return;
+        if (this._isStunned(self) || this._inCountdown()) return;
 
         // ── Keyboard movement overrides any click action ──
         let dx = 0;
@@ -489,7 +494,7 @@ class GameController {
      *   move   → walk to x
      *   npc    → walk to NPC, then talk / shop
      *   portal → walk to portal, then teleport
-     *   player → walk to player, then send a duel request
+     *   player → walk to player, then send an arena challenge
      *   attack → walk into range, then auto-attack every AUTO_ATTACK_MS
      */
     _updateAction(self, dt) {
@@ -525,14 +530,14 @@ class GameController {
                 if (!target) { this.state.action = null; break; }
                 if (this._walkToward(self, target.x, this.PLAYER_REACH, dt)) {
                     this.state.action = null;
-                    Network.requestDuel(a.id);
+                    Network.challenge(a.id);
                 }
                 break;
             }
             case 'attack': {
                 const target = a.targetType === 'monster' ? this.state.monsters[a.id] : this.state.players[a.id];
                 const alive  = target && !target.isDead && target.hp > 0;
-                const valid  = a.targetType === 'monster' || a.id === this.state.duelOpponentId;
+                const valid  = a.targetType === 'monster' || this._enemyIds().includes(a.id);
                 if (!alive || !valid) { this.state.action = null; break; }
 
                 // Close in, then swing on a timer
@@ -710,14 +715,14 @@ class GameController {
         UI.showToast(`Auto-battle ${this.state.autoBattle ? 'ON' : 'OFF'}`, this.state.autoBattle ? 'success' : '', 1200);
     }
 
-    /** True during the 3-2-1 before a duel. */
-    _inDuelCountdown(p) {
-        return Date.now() < (p?.duelStartsAt || 0);
+    /** True during the 3-2-1 before an arena match. */
+    _inCountdown() {
+        return Date.now() < (this.state.match?.startsAt || 0);
     }
 
     /**
      * Something hit us: if auto-battle is on and we're idle, fight back.
-     * Only monsters and our duel opponent can hit us.
+     * Only monsters and arena enemies can hit us.
      */
     _retaliate(attackerId) {
         const S = this.state;
@@ -725,17 +730,17 @@ class GameController {
         if (!S.autoBattle || S.action || !self || self.downed) return;
         if (S.monsters[attackerId] && !S.monsters[attackerId].isDead) {
             S.action = { type: 'attack', id: attackerId, targetType: 'monster' };
-        } else if (attackerId === S.duelOpponentId && S.players[attackerId]) {
+        } else if (this._enemyIds().includes(attackerId) && S.players[attackerId]) {
             S.action = { type: 'attack', id: attackerId, targetType: 'player' };
         }
     }
 
-    /** Allies auto-heals may target: active players not dueling someone else. */
+    /** Allies auto-heals may target: active players on our side. */
     _healableAllies(self, range) {
         const S = this.state;
+        const enemies = this._enemyIds();
         return Object.values(S.players).filter(p =>
-            !p.downed && Math.abs(p.x - self.x) <= range &&
-            (p.id === S.selfId || !S.duelIds.includes(p.id) || p.id === S.duelOpponentId));
+            !p.downed && Math.abs(p.x - self.x) <= range && !enemies.includes(p.id));
     }
 
     /**
@@ -748,7 +753,7 @@ class GameController {
     _autoCast(self) {
         const S   = this.state;
         const now = Date.now();
-        if (now < this._autoNextCast || this._isStunned(self) || this._inDuelCountdown(self)) return;
+        if (now < this._autoNextCast || this._isStunned(self) || this._inCountdown()) return;
 
         const a      = S.action;
         const target = a.targetType === 'monster' ? S.monsters[a.id] : S.players[a.id];
@@ -822,7 +827,7 @@ class GameController {
         const self  = this._self();
         if (!skill || !self || self.downed) return;
         if (this._isStunned(self)) { UI.showToast('You are stunned!', 'error', 1000); return; }
-        if (this._inDuelCountdown(self)) { UI.showToast('Wait for the countdown!', 'error', 1000); return; }
+        if (this._inCountdown()) { UI.showToast('Wait for the countdown!', 'error', 1000); return; }
 
         // Local cooldown / MP pre-checks (server re-validates)
         if (Date.now() < (this.state.skillCooldowns[skill.id] || 0)) {
@@ -847,7 +852,7 @@ class GameController {
         const self = this._self();
         if (!self || self.downed) return;
         if (this._isStunned(self)) { UI.showToast('You are stunned!', 'error', 1000); return; }
-        if (this._inDuelCountdown(self)) { UI.showToast('Wait for the countdown!', 'error', 1000); return; }
+        if (this._inCountdown()) { UI.showToast('Wait for the countdown!', 'error', 1000); return; }
         const name = itemId === 'mana_potion' ? 'Mana Potions' : 'Health Potions';
         if (!this.state.inventory.some(i => i.id === itemId)) {
             UI.showToast(`No ${name}! Pip sells them in the Market.`, 'error', 2000);
@@ -937,8 +942,7 @@ class GameController {
             clearTimeout(this._roomChangeTimer);
             this._lastSent   = { x: null, facing: null };
             this._snapCamera = true;
-            S.duelIds = S.duelIds.filter(id => S.players[id]);
-            if (S.duelOpponentId && !S.players[S.duelOpponentId]) S.duelOpponentId = null;
+            if (!data.room?.id?.startsWith('arena:')) S.match = null;
 
             UI.setSkills(S.skills);
             UI.closeModal();
@@ -1027,7 +1031,7 @@ class GameController {
         });
 
         // ── Downed / revived ──
-        Network.on('player:downed', ({ playerId, name, until: serverUntil }) => {
+        Network.on('player:downed', ({ playerId, name, until: serverUntil, arena }) => {
             const until = Network.toLocal(serverUntil);
             const p = S.players[playerId];
             if (p) { p.downed = true; p.downedUntil = until; p.hp = 0; }
@@ -1036,7 +1040,8 @@ class GameController {
                 S.action = null;
                 UI.closeAll();
                 Audio.playDeath();
-                UI.showDowned(until, () => Network.respawn());
+                if (arena) UI.showToast("You're down. A teammate can Revive you, or wait for the match to end.", 'combat', 4000);
+                else UI.showDowned(until, () => Network.respawn());
             } else {
                 UI.addChatMessage(null, '', `💀 ${name} has fallen! A Healer can Revive them.`, true);
             }
@@ -1256,14 +1261,15 @@ class GameController {
         // ── Player ↔ player ──
         Network.on('player:inspected', profile => UI.showInspect(profile));
 
-        Network.on('duel:request', ({ challengerId, challengerName }) => {
-            UI.showRequest(`⚔ ${challengerName} challenges you to a duel!`,
-                () => Network.acceptDuel(challengerId),
-                () => Network.declineDuel(challengerId));
+        Network.on('match:challenged', ({ matchId, size, fromNames }) => {
+            const verb = fromNames.length > 1 ? 'challenge' : 'challenges';
+            UI.showRequest(`⚔ ${fromNames.join(' & ')} ${verb} you to a ${size} arena match!`,
+                () => Network.acceptMatch(matchId),
+                () => Network.declineMatch(matchId));
         });
 
-        Network.on('duel:sent',     ({ targetName }) => UI.showToast(`Duel request sent to ${targetName}.`, '', 2000));
-        Network.on('duel:declined', ({ byName })     => UI.showToast(`${byName} declined your duel.`, 'error', 2500));
+        Network.on('match:sent',     ({ size, targetName }) => UI.showToast(`${size} challenge sent to ${targetName}.`, '', 2000));
+        Network.on('match:declined', ({ message })          => UI.showToast(message, 'error', 2500));
 
         // ── Party & voice ──
         Network.on('party:invited', ({ fromId, fromName }) => {
@@ -1282,49 +1288,39 @@ class GameController {
         Network.on('voice:left',   ({ id }) => this.voice.removePeer(id));
         Network.on('voice:signal', ({ fromId, data }) => this.voice.handleSignal(fromId, data));
 
-        Network.on('duel:started', d => {
-            S.duelIds = [d.player1Id, d.player2Id];
+        Network.on('match:started', d => {
+            const ids = d.teams.map(team => team.map(p => p.id));
+            const myTeam = ids.findIndex(team => team.includes(S.selfId));
+            if (myTeam === -1) return;
             const startsAt = Date.now() + d.countdown;   // local clock, immune to laptop clock skew
+            S.match = { id: d.matchId, teams: ids, myTeam, startsAt };
+            S.action = null;
+            this._lastSent = { x: null, facing: null };
 
-            // Both duelists are placed apart (self included) and frozen until startsAt
-            [[d.player1Id, d.player1X, d.player1Facing], [d.player2Id, d.player2X, d.player2Facing]].forEach(([id, x, facing]) => {
-                const p = S.players[id];
-                if (!p) return;
-                p.x = x; p._tx = id === S.selfId ? undefined : x; p.facing = facing;
-                p.duelStartsAt = startsAt;
-            });
-
-            if (d.player1Id === S.selfId || d.player2Id === S.selfId) {
-                S.duelOpponentId = d.player1Id === S.selfId ? d.player2Id : d.player1Id;
-                const opp = S.players[S.duelOpponentId];
-                S.action = null;
-                this._lastSent = { x: null, facing: null };
-
-                // Countdown, then auto-battle (if on) starts the fight
-                UI.duelCountdown(opp?.name || 'Opponent', startsAt);
-                setTimeout(() => {
-                    if (S.duelOpponentId === opp?.id && S.autoBattle && !S.action) {
-                        S.action = { type: 'attack', id: opp.id, targetType: 'player' };
-                    }
-                }, Math.max(0, startsAt - Date.now()));
-            }
-            UI.addChatMessage(null, '', `⚔ Duel: ${d.player1Name} vs ${d.player2Name}!`, true);
+            // Countdown, then auto-battle (if on) goes for the nearest enemy
+            const enemyNames = d.teams[1 - myTeam].map(p => p.name).join(' & ');
+            UI.duelCountdown(enemyNames, startsAt);
+            setTimeout(() => {
+                const self = this._self();
+                if (!S.match || !S.autoBattle || S.action || !self) return;
+                const target = this._enemyIds().map(id => S.players[id]).filter(p => p && !p.downed)
+                    .sort((a, b) => Math.abs(a.x - self.x) - Math.abs(b.x - self.x))[0];
+                if (target) S.action = { type: 'attack', id: target.id, targetType: 'player' };
+            }, Math.max(0, startsAt - Date.now()));
+            UI.addChatMessage(null, '', `⚔ Arena: ${d.teams.map(t => t.map(p => p.name).join(' & ')).join(' vs ')}!`, true);
         });
 
-        Network.on('duel:ended', d => {
-            S.duelIds = [];
-            if (d.winnerId === S.selfId || d.loserId === S.selfId) {
-                if (S.action?.id === S.duelOpponentId) S.action = null;
-                S.duelOpponentId = null;
-                const won = d.winnerId === S.selfId;
-                UI.showToast(won ? '🏆 You won the duel!' : '💀 You lost the duel...', won ? 'level' : 'combat', 3500);
-            }
+        Network.on('match:ended', d => {
+            S.match = null;
+            S.action = null;
+            const gold = d.gold ? ` +${d.gold} gold` : '';
+            UI.showToast(d.won ? `🏆 Your side won!${gold}` : '💀 Your side lost.', d.won ? 'level' : 'combat', 3500);
             const how = d.reason === 'forfeit' ? ' (forfeit)' : '';
-            UI.addChatMessage(null, '', `⚔ ${d.winnerName} defeated ${d.loserName} in a duel${how}.`, true);
+            UI.addChatMessage(null, '', `⚔ ${d.winners.join(' & ')} beat ${d.losers.join(' & ')} in the arena${how}.`, true);
         });
 
         // ── Errors from the server ──
-        ['room', 'combat', 'skill', 'quest', 'shop', 'inventory', 'duel', 'inspect', 'party'].forEach(kind => {
+        ['room', 'combat', 'skill', 'quest', 'shop', 'inventory', 'match', 'inspect', 'party'].forEach(kind => {
             Network.on(`error:${kind}`, ({ message }) => {
                 if (kind === 'room') this._roomChangePending = false;
 

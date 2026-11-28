@@ -65,3 +65,22 @@ Owner: `public/js/voice.js` (`voiceTransition`). `VoiceChat` changes it only thr
 | `requesting` | `denied` | `denied` |
 | `requesting`, `connected` | `leave` | `off` |
 | `connected` | `mute` | `connected` (muted flips) |
+
+## Arena match (server)
+Owner: `server/match.js` (`matchTransition`). `server/index.js` keeps matches in `matches` and changes them only through `matchTransition`, so an event that doesn't fit the current state comes back as the same object and is ignored.
+
+| State | Data | Meaning |
+|---|---|---|
+| `pending` | `teams`, `expires` | Challenge sent, waiting for the challenged player |
+| `countdown` | `teams`, `startsAt`, `origins` | Both sides in the arena, frozen until `startsAt` |
+| `fighting` | `teams`, `origins` | Opposite sides can hurt each other |
+| `ended` | `winner` (0, 1 or null), `reason` | Players healed and sent back; the match is deleted |
+
+| From | Event | To |
+|---|---|---|
+| `pending` | `accept` | `countdown` |
+| `pending` | `decline`, `expire` | `ended` (no winner) |
+| `countdown` | `start` | `fighting` |
+| `countdown`, `fighting` | `win` | `ended` |
+
+A side wins (`win`) when `winnerIfOver` finds every member of the other side down or gone: `reason` is `defeat` after a knock-out, or `forfeit` when players left. Tests: `test/match.test.js`.

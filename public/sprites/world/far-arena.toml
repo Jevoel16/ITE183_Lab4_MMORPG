@@ -1,0 +1,47 @@
+size = [96, 32]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"f" = "#3a2418"
+"L" = "#5a3a24"
+"c" = "#8a5040"
+"C" = "#d0b080"
+
+[[frames]]
+name = "far"
+rows = """
+................................................................................................
+................................................................................................
+LLLL....................LLLL....................LLLL....................LLLL....................
+LLLL....................LLLL....................LLLL....................LLLL....................
+LLLL....................LLLL....................LLLL....................LLLL....................
+LLLL....................LLLL....................LLLL....................LLLL....................
+LLLL....................LLLL....................LLLL....................LLLL....................
+LLLL....................LLLL....................LLLL....................LLLL....................
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLCLLcLLcLLcLLCLLcLLcLLLLLCLLcLLcLLcLLCLLcLLcLLLLLCLLcLLcLLcLLCLLcLLcLLLLLCLLcLLcLLcLLCLLcLLcL
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+LLLLcffCffcffcffcffCffcfLLLLcffCffcffcffcffCffcfLLLLcffCffcffcffcffCffcfLLLLcffCffcffcffcffCffcf
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLcLLcLLCLLcLLcLLcLLCLLLLLcLLcLLCLLcLLcLLcLLCLLLLLcLLcLLCLLcLLcLLcLLCLLLLLcLLcLLCLLcLLcLLcLLCL
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+LLLLcffcffcffCffcffcffcfLLLLcffcffcffCffcffcffcfLLLLcffcffcffCffcffcffcfLLLLcffcffcffCffcffcffcf
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+LLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffffLLLLffffffffffffffffffff
+"""

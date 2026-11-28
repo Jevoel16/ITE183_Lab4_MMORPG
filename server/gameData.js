@@ -426,6 +426,20 @@ const ROOMS = {
         portals: [],
         npcs: [],
     },
+    // Template for PvP matches; each match runs in its own copy, 'arena:<matchId>'
+    'arena': {
+        id: 'arena',
+        name: 'The Ashen Arena',
+        tagline: 'Two sides walk in. One walks out proud.',
+        theme: 'arena',
+        width: 1600,
+        groundY: 500,
+        spawnPoint: { x: 800 },
+        isSafe: false,
+        exits: { left: null, right: null },
+        portals: [],
+        npcs: [],
+    },
 };
 
 // ─── Monster Templates ─────────────────────────────────────────────────────────
