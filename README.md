@@ -112,14 +112,19 @@ The options live in `server/gameData.js` (`SKIN_TONES`, `HAIR_COLORS`, `ORIGINS`
 | Input | Action |
 |---|---|
 | A / D or ← / → | Move |
-| Left-click | Move to, interact with NPCs or portals, attack monsters, open a player's menu (inspect / duel) |
-| Q / W / E / R | Class skills 1–4 |
-| F / G | Health / mana potion |
+| Right-click | Walk to the spot, attack a monster or your duel opponent, talk to an NPC, use a portal |
+| Left-click a player | Open their menu (inspect / duel) |
+| Q / W / E / R | Class skills 1–4. Self and area skills cast at once; targeted skills start aiming |
+| Left-click while aiming | Cast on that target (the hero walks into range first) |
+| Right-click or Esc while aiming | Put the skill away |
+| 1 / 2 | Health / mana potion |
+| ` (backtick) | Inventory |
+| K / L | Quests / stats panels |
 | T | Toggle auto-battle |
-| J / K / L | Inventory / quests / stats panels |
-| 1–9 | Choose a target when the target picker is open |
 | Enter | Focus chat (Enter again sends) |
 | Esc | Leave chat, close panels, cancel the current action |
+
+While a skill is aimed, its slot is outlined, a dashed ring on the ground shows its range, and only valid targets light up on hover. Enemy skills take live monsters or your duel opponent. Heals take any standing player not fighting someone else, yourself included. Revive takes only fallen players. The aim machine and the target check live in `public/js/targeting.js`.
 
 ## Project structure
 ```
@@ -143,13 +148,13 @@ ITE183_Lab4_MMORPG/
     ├── js/
     │   ├── auth.js      Sign-in check and the first screen to show
     │   ├── story.js     Storybook pages and page turning
-    │   ├── game.js      Game loop, keyboard/mouse input, click-to-move, auto-attack
+    │   ├── game.js      Game loop, keyboard/mouse input, right-click move, auto-attack
     │   ├── network.js   Socket.IO client wrapper (all emit/on in one place)
     │   ├── sprites.js   Loads the class sprite sheets and recolours them per player
     │   ├── renderer.js  Canvas drawing
     │   ├── ui.js        Panels, modals (NPC dialogue, shop, inspect), chat
     │   ├── audio.js     Sound effects
-    │   └── input.js     Alternative input manager (loaded but not initialised; game.js handles input)
+    │   └── targeting.js Click-to-cast aim machine and target checks
     └── sprites/
         ├── story/             storybook illustrations (.toml + .png)
         ├── companions/        fox, owl and wisp (12x10, two frames)

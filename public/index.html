@@ -1257,6 +1257,7 @@
         .item-icon { width: 32px; height: 32px; image-rendering: pixelated; vertical-align: middle; }
         .pd-icon .item-icon { width: 24px; height: 24px; }
         .potion-slot .item-icon { width: 32px; height: 32px; }
+        .skill-slot.aiming { outline: 2px solid var(--gold-light); outline-offset: 2px; }
         .shop-item-name  { font-size: 0.72rem; color: var(--gold-light); }
         .shop-item-desc  { font-size: 0.6rem; color: var(--text-dim); min-height: 0.8rem; }
         .shop-item-price { font-size: 0.68rem; color: #ffd060; }
@@ -1347,23 +1348,6 @@
         }
 
         /* ------- TARGET PICKER ------- */
-        #target-menu {
-            position: fixed;
-            left: 50%; bottom: 130px;
-            transform: translateX(-50%);
-            display: none;
-            flex-direction: column; gap: 0.25rem;
-            width: 320px; max-width: 92vw;
-            background: var(--panel-bg);
-            border: 1px solid var(--gold-dark);
-            border-radius: 6px;
-            padding: 0.6rem;
-            z-index: 260;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.8);
-        }
-        #target-menu.open { display: flex; }
-        .tm-title { font-size: 0.72rem; color: var(--gold-light); margin-bottom: 0.3rem; text-align: center; }
-        .tm-row {
             display: flex; align-items: center; gap: 0.5rem;
             background: rgba(5,3,15,0.8);
             border: 1px solid var(--panel-border);
@@ -1374,14 +1358,6 @@
             cursor: pointer;
             text-align: left;
         }
-        .tm-row:hover { border-color: var(--gold); }
-        .tm-key  { font-size: 0.7rem; color: var(--gold); width: 1rem; }
-        .tm-info { flex: 1; display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
-        .tm-name { font-size: 0.68rem; }
-        .tm-bar  { height: 4px; background: #400; border-radius: 2px; overflow: hidden; }
-        .tm-bar-fill { display: block; height: 100%; background: #30c030; }
-        .tm-sub  { font-size: 0.56rem; color: var(--text-dim); white-space: nowrap; }
-        .tm-hint { font-size: 0.55rem; color: var(--text-dim); text-align: center; margin-top: 0.2rem; }
 
         /* ------- DOWNED OVERLAY (lighter so the world stays visible) ------- */
         #death-overlay.downed {
@@ -1625,13 +1601,13 @@
 
                 <!-- Hotkey hints (floating, left) -->
                 <div id="hotkey-hints">
-                    <div><b>Click</b> · Move / Talk / Attack / Portal</div>
-                    <div><b>Click a player</b> · Duel / Inspect</div>
+                    <div><b>Right-click</b> · Move / Talk / Attack / Portal</div>
+                    <div><b>Left-click a player</b> · Duel / Inspect</div>
                     <div><b>A D / ← →</b> · Walk</div>
-                    <div><b>Q W E</b> · Skills</div>
+                    <div><b>Q W E</b> · Aim a skill, <b>left-click</b> a target</div>
                     <div><b>R</b> · Ultimate</div>
-                    <div><b>F</b> · HP Potion &nbsp; <b>G</b> · MP Potion</div>
-                    <div><b>J</b> Inventory · <b>K</b> Quests · <b>L</b> Stats</div>
+                    <div><b>1</b> · HP Potion &nbsp; <b>2</b> · MP Potion</div>
+                    <div><b>`</b> Inventory · <b>K</b> Quests · <b>L</b> Stats</div>
                     <div><b>T</b> · Auto-battle on / off</div>
                     <div><b>Enter</b> · Chat &nbsp; <b>Esc</b> · Close</div>
                 </div>
@@ -1701,7 +1677,7 @@
                     </div>
                     <div class="skill-cell potion-cell">
                         <div class="skill-slot potion-slot" id="slot-f" title="Health Potion (+50 HP)">
-                            <span class="skill-key">F</span>
+                            <span class="skill-key">1</span>
                             <span class="skill-icon"><img class="item-icon" src="/sprites/items/health_potion-sheet.png" alt="" width="16" height="16"></span>
                         </div>
                         <span class="skill-label">HP Potion</span>
@@ -1709,7 +1685,7 @@
                     </div>
                     <div class="skill-cell">
                         <div class="skill-slot potion-slot" id="slot-g" title="Mana Potion (+40 MP)">
-                            <span class="skill-key">G</span>
+                            <span class="skill-key">2</span>
                             <span class="skill-icon"><img class="item-icon" src="/sprites/items/mana_potion-sheet.png" alt="" width="16" height="16"></span>
                         </div>
                         <span class="skill-label">MP Potion</span>
@@ -1742,8 +1718,6 @@
     <!-- Player action menu (Duel / Inspect) -->
     <div id="player-menu"></div>
 
-    <!-- Target picker for targeted skills -->
-    <div id="target-menu"></div>
 
     <!-- ====================================================
               SOCKET.IO (auto-served by server)
@@ -1756,7 +1730,7 @@
     <script src="/js/auth.js"></script>
     <script src="/js/story.js"></script>
     <script src="/js/audio.js"></script>
-    <script src="/js/input.js"></script>
+    <script src="/js/targeting.js"></script>
     <script src="/js/network.js"></script>
     <script src="/js/sprites.js"></script>
     <script src="/js/renderer.js"></script>
