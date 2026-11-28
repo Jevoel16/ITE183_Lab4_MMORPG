@@ -8,7 +8,7 @@ Owner: `public/js/auth.js` (`authTransition`). The page renders the login screen
 | `checking` | none | "Checking your session…" |
 | `signedOut` | `providers`, `notice` | A button per provider, and the sign-in error if there was one |
 | `failed` | `message` | The error and a Try again button |
-| `signedIn` | `me` (`user`, `hero`, `storySeen`) | Story and hero creation for new accounts, the game for returning ones |
+| `signedIn` | `me` (`user`, `hero`, `storySeen`) | `firstScreen(me)`: the storybook if `storySeen` is false, hero creation if there is no hero, otherwise the game |
 
 | From | Event | To |
 |---|---|---|
