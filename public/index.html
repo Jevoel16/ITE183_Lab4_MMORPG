@@ -258,10 +258,14 @@
             grid-template-columns: 300px 1fr;
             gap: 1rem;
             width: 1320px;
-            max-width: 98vw;
+            max-width: 100%;
         }
         @media (max-width: 1000px) {
-            .char-grid { grid-template-columns: 1fr; }
+            .char-grid { grid-template-columns: minmax(0, 1fr); }
+        }
+        @media (max-width: 600px) {
+            .class-grid { grid-template-columns: minmax(0, 1fr); }
+            .char-steps { gap: 0.75rem; font-size: 0.75rem; }
         }
 
         .char-panel {
@@ -389,7 +393,7 @@
             margin-top: 0.5rem;
         }
         .color-swatch {
-            width: 36px; height: 36px;
+            width: 44px; height: 44px; padding: 0;
             border-radius: 50%;
             border: 2px solid transparent;
             cursor: pointer;
@@ -413,9 +417,8 @@
 
         /* Enter button */
         #enter-btn {
-            grid-column: 1 / -1;
-            width: 100%;
-            padding: 0.9rem;
+            min-height: 44px;
+            padding: 0.6rem 1.5rem;
             font-family: 'Cinzel Decorative', serif;
             font-size: 1rem;
             color: var(--void);
@@ -428,17 +431,57 @@
             box-shadow: 0 0 20px rgba(201,168,76,0.4);
             transition: box-shadow 0.2s, transform 0.15s;
         }
-        #enter-btn:hover {
-            box-shadow: 0 0 35px rgba(201,168,76,0.7);
-            transform: translateY(-2px);
-        }
-        #enter-btn:active { transform: translateY(0); }
+        #enter-btn:hover { box-shadow: 0 0 35px rgba(201,168,76,0.7); }
         #enter-btn:disabled {
             background: #333;
             color: #666;
             box-shadow: none;
             cursor: not-allowed;
         }
+
+        .char-steps {
+            display: flex; gap: 1.5rem; list-style: none; counter-reset: step;
+            margin-bottom: 1rem; color: var(--text-light); font-size: 0.85rem;
+        }
+        .char-steps li { counter-increment: step; opacity: 0.6; }
+        .char-steps li::before { content: counter(step) '. '; }
+        .char-steps li[aria-current] { opacity: 1; color: var(--gold-light); font-weight: 700; }
+        .char-side { grid-row: 1; align-self: start; }
+        .char-step { grid-column: 2; }
+        .char-step h3 { outline: none; }
+        .char-step h3:not(:first-child) { margin-top: 1.2rem; }
+        @media (max-width: 1000px) { .char-step { grid-column: 1; } }
+        #char-summary { display: grid; grid-template-columns: auto 1fr; gap: 0.3rem 0.8rem; margin-top: 1rem; font-size: 0.8rem; }
+        #char-summary dt { color: var(--gold); }
+        #char-summary dd { color: var(--text-light); }
+        .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.6rem; }
+        .choice-grid.one-col { grid-template-columns: 1fr; }
+        .choice-card {
+            display: flex; flex-direction: column; gap: 0.3rem; text-align: left;
+            min-height: 44px; padding: 0.7rem 0.8rem;
+            font-family: 'Cinzel', serif; color: var(--text-light);
+            background: rgba(5,3,15,0.7); border: 1px solid var(--panel-border); border-radius: 5px;
+            cursor: pointer;
+        }
+        .choice-card:hover { border-color: var(--gold-dark); }
+        .choice-card.selected { border-color: var(--gold); background: rgba(40,20,5,0.85); }
+        .choice-card:focus-visible, .class-card:focus-visible, .color-swatch:focus-visible, .char-nav:focus-visible, #enter-btn:focus-visible {
+            outline: 2px solid var(--gold-light); outline-offset: 2px;
+        }
+        .choice-name { color: var(--gold-light); font-size: 0.95rem; }
+        .choice-perk { color: var(--text-light); font-size: 0.8rem; }
+        .choice-story { color: var(--text-dim); font-size: 0.78rem; font-family: 'Uncial Antiqua', cursive; line-height: 1.5; }
+        .class-card { text-align: left; color: inherit; font: inherit; }
+        .char-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 0.75rem; }
+        .char-nav {
+            min-width: 7rem; min-height: 44px; padding: 0 1rem;
+            font-family: 'Cinzel', serif; font-size: 0.9rem; font-weight: 700;
+            color: var(--gold-light); background: transparent;
+            border: 1px solid var(--gold); border-radius: 4px; cursor: pointer;
+        }
+        .char-nav.primary { color: var(--void); background: var(--gold-light); }
+        .char-nav:disabled { opacity: 0.35; cursor: default; }
+        .inspect-oath { color: var(--gold-light); font-size: 0.85rem; margin: 0.4rem 0; }
 
         #char-error {
             grid-column: 1 / -1;
@@ -1440,44 +1483,57 @@
     <!-- ====================================================
               SCREEN 2: CHARACTER CREATION
     ==================================================== -->
-    <div id="char-screen" class="screen">
-        <h2>Create Your Hero</h2>
-        <div class="subtitle">— Choose your name, class, and colours —</div>
+    <main id="char-screen" class="screen" aria-labelledby="char-title">
+        <h2 id="char-title">Create Your Hero</h2>
+        <ol class="char-steps">
+            <li data-step="1">Look</li>
+            <li data-step="2">Origin &amp; trait</li>
+            <li data-step="3">Oath &amp; companion</li>
+        </ol>
 
         <div class="char-grid">
+            <aside class="char-panel char-side" aria-label="Preview">
+                <canvas id="char-preview-canvas" width="180" height="160" aria-hidden="true"></canvas>
+                <dl id="char-summary"></dl>
+            </aside>
 
-            <!-- Name Panel -->
-            <div class="char-panel">
-                <h3>⚔ Hero Name</h3>
-                <input id="hero-name" type="text" maxlength="18"
-                              placeholder="Enter your hero's name…"
-                              oninput="updatePreview()" />
-                <br/><br/>
-                <h3 style="margin-top:0.5rem">🎨 Colour</h3>
-                <div class="color-picker-row" id="color-picker">
-                    <!-- swatches injected by JS -->
-                </div>
-                <br/>
-                <!-- Mini character preview -->
-                <canvas id="char-preview-canvas" width="120" height="120"></canvas>
+            <section class="char-panel char-step" data-step="1">
+                <h3 tabindex="-1"><label for="hero-name">Hero name</label></h3>
+                <input id="hero-name" type="text" maxlength="18" autocomplete="off"
+                       placeholder="3 to 18 characters" oninput="updatePreview()" />
+                <h3>Colour</h3>
+                <div class="color-picker-row" id="color-picker" role="group" aria-label="Colour"></div>
+                <h3>Skin</h3>
+                <div class="color-picker-row" id="skin-picker" role="group" aria-label="Skin"></div>
+                <h3>Hair</h3>
+                <div class="color-picker-row" id="hair-picker" role="group" aria-label="Hair"></div>
+                <h3>Class</h3>
+                <div class="class-grid" id="class-grid" role="group" aria-label="Class"></div>
+            </section>
+
+            <section class="char-panel char-step" data-step="2" hidden>
+                <h3 tabindex="-1">Origin</h3>
+                <div class="choice-grid" id="origin-grid" role="group" aria-label="Origin"></div>
+                <h3>Trait</h3>
+                <div class="choice-grid" id="trait-grid" role="group" aria-label="Trait"></div>
+            </section>
+
+            <section class="char-panel char-step" data-step="3" hidden>
+                <h3 tabindex="-1">Oath</h3>
+                <div class="choice-grid one-col" id="oath-list" role="group" aria-label="Oath"></div>
+                <h3>Companion</h3>
+                <div class="choice-grid" id="companion-grid" role="group" aria-label="Companion"></div>
+            </section>
+
+            <div id="char-error" role="alert"></div>
+
+            <div class="char-actions">
+                <button id="char-back" type="button" class="char-nav">Back</button>
+                <button id="char-next" type="button" class="char-nav primary">Next</button>
+                <button id="enter-btn" type="button" onclick="enterGame()" hidden>Enter Etheryn</button>
             </div>
-
-            <!-- Class Panel -->
-            <div class="char-panel">
-                <h3>🏰 Choose Class</h3>
-                <div class="class-grid" id="class-grid">
-                    <!-- class cards injected by JS -->
-                </div>
-            </div>
-
-            <!-- Error message -->
-            <div id="char-error"></div>
-
-            <!-- Enter Button -->
-            <button id="enter-btn" onclick="enterGame()">⚔ &nbsp; Enter Etheryn &nbsp; ⚔</button>
-
         </div>
-    </div>
+    </main>
 
     <!-- ====================================================
               SCREEN 3: MAIN GAME
@@ -1909,26 +1965,38 @@
             { label: 'Rose',     hex: '#e91e8c' },
         ];
 
-        /* Chosen character state */
+        /* Chosen hero: look, origin, trait, oath and companion */
         window.charState = {
-            name:    '',
-            classId: 'warrior',
-            color:   '#e74c3c',
+            step:      1,
+            name:      '',
+            classId:   'warrior',
+            color:     '#e74c3c',
+            skin:      null,
+            hair:      null,
+            origin:    'orphan',
+            trait:     'brave',
+            oath:      0,
+            companion: 'fox',
         };
 
-        /* Server class data (fetched once) */
+        /* Server data (fetched once) */
         let serverClasses = null;
+        let heroOptions   = null;
 
-        /** Fetch class stats + skills from the server; null on failure. */
-        async function loadServerClasses() {
-            if (serverClasses) return serverClasses;
+        /** Fetch JSON once; null on failure. */
+        async function fetchOnce(url) {
             try {
-                const res = await fetch('/api/classes');
+                const res = await fetch(url);
                 if (!res.ok) throw new Error(res.status);
-                serverClasses = await res.json();
+                return await res.json();
             } catch (err) {
-                console.error('Could not load /api/classes:', err);
+                console.error(`Could not load ${url}:`, err);
+                return null;
             }
+        }
+
+        async function loadServerClasses() {
+            serverClasses ??= await fetchOnce('/api/classes');
             return serverClasses;
         }
 
@@ -1942,8 +2010,10 @@
 
         /** One class card: header, description, HP/MP line, Q W E R skills. */
         function buildClassCard(cls, data) {
-            const card = el('div', 'class-card' + (cls.id === charState.classId ? ' selected' : ''));
+            const card = el('button', 'class-card' + (cls.id === charState.classId ? ' selected' : ''));
+            card.type = 'button';
             card.dataset.cls = cls.id;
+            card.setAttribute('aria-pressed', String(cls.id === charState.classId));
 
             // Header + description
             const head = el('div', 'class-head');
@@ -1976,45 +2046,122 @@
             return card;
         }
 
+        /** Mark one button in a group as chosen. */
+        function choose(group, button) {
+            group.querySelectorAll('[aria-pressed]').forEach(b => {
+                b.setAttribute('aria-pressed', 'false');
+                b.classList.remove('selected');
+            });
+            button.setAttribute('aria-pressed', 'true');
+            button.classList.add('selected');
+        }
+
+        /** A row of round colour buttons that sets charState[key]. */
+        function buildSwatches(containerId, colours, key) {
+            const row = document.getElementById(containerId);
+            row.replaceChildren();
+            colours.forEach(({ label, hex }) => {
+                const sw = el('button', 'color-swatch');
+                sw.type = 'button';
+                sw.style.background = hex;
+                sw.setAttribute('aria-label', label);
+                sw.setAttribute('aria-pressed', 'false');
+                sw.title = label;
+                sw.onclick = () => { choose(row, sw); charState[key] = hex; updatePreview(); };
+                if (hex === charState[key]) choose(row, sw);
+                row.appendChild(sw);
+            });
+        }
+
+        /** Cards for origins, traits, oaths or companions; sets charState[key]. */
+        function buildChoices(containerId, entries, key) {
+            const grid = document.getElementById(containerId);
+            grid.replaceChildren();
+            entries.forEach(({ id, title, perk, story }) => {
+                const card = el('button', 'choice-card');
+                card.type = 'button';
+                card.setAttribute('aria-pressed', 'false');
+                card.appendChild(el('span', 'choice-name', title));
+                if (perk)  card.appendChild(el('span', 'choice-perk', perk));
+                if (story) card.appendChild(el('span', 'choice-story', story));
+                card.onclick = () => { choose(grid, card); charState[key] = id; updatePreview(); };
+                if (id === charState[key]) choose(grid, card);
+                grid.appendChild(card);
+            });
+        }
+
         /* -------------------------------------------------------
            BUILD CHARACTER CREATION UI
         ------------------------------------------------------- */
         async function buildCharCreation() {
-            /* Color swatches */
-            const colorPicker = document.getElementById('color-picker');
-            colorPicker.innerHTML = '';
-            COLORS.forEach((c, i) => {
-                const sw = document.createElement('div');
-                sw.className = 'color-swatch' + (i === 0 ? ' selected' : '');
-                sw.style.background = c.hex;
-                sw.title = c.label;
-                sw.onclick = () => {
-                    document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
-                    sw.classList.add('selected');
-                    charState.color = c.hex;
-                    updatePreview();
-                };
-                colorPicker.appendChild(sw);
-            });
+            buildSwatches('color-picker', COLORS, 'color');
 
             /* Class cards (skills from the server) */
             const grid = document.getElementById('class-grid');
             grid.replaceChildren(el('div', 'class-desc', 'Loading classes…'));
-            const data = await loadServerClasses();
+            const [data, options] = await Promise.all([loadServerClasses(), heroOptions ?? fetchOnce('/api/hero-options')]);
+            heroOptions = options;
             grid.replaceChildren();
-            if (!data) grid.appendChild(el('div', 'class-desc', '⚠ Could not load skill data from the server.'));
+            if (!data) grid.appendChild(el('div', 'class-desc', "Couldn't load skill data. Reload the page to try again."));
             CLASSES.forEach(cls => {
                 const card = buildClassCard(cls, data?.[cls.id]);
-                card.onclick = () => {
-                    document.querySelectorAll('.class-card').forEach(c => c.classList.remove('selected'));
-                    card.classList.add('selected');
-                    charState.classId = cls.id;
-                    updatePreview();
-                };
+                card.onclick = () => { choose(grid, card); charState.classId = cls.id; updatePreview(); };
                 grid.appendChild(card);
             });
 
+            if (!options) {
+                document.getElementById('char-error').textContent = "Couldn't load the hero options. Reload the page to try again.";
+                document.getElementById('char-next').disabled = true;
+                return;
+            }
+            const toneNames = ['Fair', 'Golden', 'Bronze', 'Deep'];
+            const hairNames = ['Black', 'Brown', 'Copper', 'Blond', 'Silver', 'Red'];
+            charState.skin ??= options.skinTones[1];
+            charState.hair ??= options.hairColors[1];
+            buildSwatches('skin-picker', options.skinTones.map((hex, i) => ({ hex, label: toneNames[i] ?? hex })), 'skin');
+            buildSwatches('hair-picker', options.hairColors.map((hex, i) => ({ hex, label: hairNames[i] ?? hex })), 'hair');
+            buildChoices('origin-grid', Object.entries(options.origins).map(([id, o]) => ({ id, title: o.name, perk: o.perk, story: o.story })), 'origin');
+            buildChoices('trait-grid', Object.entries(options.traits).map(([id, t]) => ({ id, title: t.name, perk: t.perk })), 'trait');
+            buildChoices('oath-list', options.oaths.map((text, id) => ({ id, title: `“${text}”` })), 'oath');
+            buildChoices('companion-grid', Object.entries(options.companions).map(([id, c]) => ({ id, title: c.name, perk: 'Follows you everywhere' })), 'companion');
+
+            showStep(1);
+        }
+
+        /* -------------------------------------------------------
+           STEPS: 1 Look · 2 Origin & trait · 3 Oath & companion
+        ------------------------------------------------------- */
+        function nameError() {
+            const name = document.getElementById('hero-name').value.trim();
+            if (!name) return 'Give your hero a name.';
+            if (name.length < 3) return 'The name needs at least 3 characters.';
+            return '';
+        }
+
+        function showStep(step) {
+            charState.step = step;
+            document.querySelectorAll('.char-step').forEach(s => { s.hidden = Number(s.dataset.step) !== step; });
+            document.querySelectorAll('.char-steps li').forEach(li => {
+                if (Number(li.dataset.step) === step) li.setAttribute('aria-current', 'step');
+                else li.removeAttribute('aria-current');
+            });
+            document.getElementById('char-back').disabled = step === 1;
+            document.getElementById('char-next').hidden = step === 3;
+            document.getElementById('enter-btn').hidden = step !== 3;
+            document.getElementById('char-error').textContent = '';
             updatePreview();
+        }
+
+        function nextStep() {
+            const error = charState.step === 1 ? nameError() : '';
+            document.getElementById('char-error').textContent = error;
+            if (error) { document.getElementById('hero-name').focus(); return; }
+            showStep(charState.step + 1);
+            document.querySelector(`.char-step[data-step="${charState.step}"] h3`)?.focus();
+        }
+
+        function prevStep() {
+            if (charState.step > 1) showStep(charState.step - 1);
         }
 
         /* -------------------------------------------------------
@@ -2025,69 +2172,89 @@
             const canvas = document.getElementById('char-preview-canvas');
             const ctx    = canvas.getContext('2d');
             const W = canvas.width, H = canvas.height;
-            const cls = CLASSES.find(c => c.id === charState.classId) || CLASSES[0];
+            const ground = H - 20;
 
             /* Background + ground */
             ctx.clearRect(0, 0, W, H);
             ctx.fillStyle = '#06030f';
             ctx.fillRect(0, 0, W, H);
             ctx.fillStyle = '#1a0a30';
-            ctx.fillRect(0, H * 0.72, W, H * 0.28);
+            ctx.fillRect(0, ground, W, H - ground);
 
-            /* Glow */
-            const grd = ctx.createRadialGradient(W/2, H*0.65, 0, W/2, H*0.65, 45);
-            grd.addColorStop(0, charState.color + '44');
-            grd.addColorStop(1, 'transparent');
-            ctx.fillStyle = grd;
-            ctx.fillRect(0, 0, W, H);
-
-            /* Class sprite at 2x, feet on the ground line (retry until the sheet loads) */
-            const sprite = Sprites.getFrame(charState.classId, charState.color, 'idle', false);
-            if (sprite) {
-                ctx.imageSmoothingEnabled = false;
-                ctx.drawImage(sprite, W/2 - 18, H*0.72 - 72, 36, 72);
-            } else {
-                setTimeout(updatePreview, 100);
+            /* Class sprite at 3x (as in the game) with the chosen look; retry until the sheets load */
+            ctx.imageSmoothingEnabled = false;
+            const look   = { skin: charState.skin, hair: charState.hair };
+            const sprite = Sprites.getFrame(charState.classId, charState.color, 'idle', false, look);
+            const pet    = charState.companion ? Sprites.getCompanion(charState.companion, 0) : null;
+            if (sprite) ctx.drawImage(sprite, W / 2 - 20, ground - 108, 54, 108);
+            if (pet) {
+                const lift = charState.companion === 'wisp' ? 40 : 0;
+                ctx.drawImage(pet.img, pet.sx, 0, pet.w, pet.h, W / 2 - 62, ground - 30 - lift, 36, 30);
             }
+            if (!sprite || (charState.companion && !pet)) setTimeout(updatePreview, 100);
 
-            /* Class icon + name label */
-            ctx.font = '22px serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(cls.icon, W/2, H*0.93);
+            /* Name label */
             if (charState.name) {
-                ctx.font = 'bold 9px Cinzel, serif';
+                ctx.font = 'bold 11px Cinzel, serif';
+                ctx.textAlign = 'center';
                 ctx.fillStyle = '#f0d080';
-                ctx.fillText(charState.name.substring(0, 12), W/2, H*0.10);
+                ctx.fillText(charState.name.substring(0, 18), W / 2, 18);
             }
+
+            /* Summary of the choices so far */
+            const summary = document.getElementById('char-summary');
+            if (!heroOptions) return;
+            const rows = [
+                ['Class', CLASSES.find(c => c.id === charState.classId)?.name],
+                ['Origin', heroOptions.origins[charState.origin]?.name],
+                ['Trait', heroOptions.traits[charState.trait]?.name],
+                ['Companion', heroOptions.companions[charState.companion]?.name],
+            ];
+            summary.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', v ?? '—')]));
         }
 
         /* -------------------------------------------------------
            ENTER GAME
         ------------------------------------------------------- */
         function enterGame() {
-            const name  = document.getElementById('hero-name').value.trim();
+            const error = nameError();
             const errEl = document.getElementById('char-error');
-
-            /* Validate name */
-            if (!name) {
-                errEl.textContent = '⚠ Please enter a name for your hero.';
+            if (error) {
+                showStep(1);
+                errEl.textContent = error;
+                document.getElementById('hero-name').focus();
                 return;
             }
-            if (name.length < 3) {
-                errEl.textContent = '⚠ Name must be at least 3 characters.';
-                return;
-            }
-            errEl.textContent = '';
 
-            /* Expose globally for game.js; the server decides real stats */
+            /* The server checks every choice again in player:join */
             window.playerConfig = {
-                name:           name,
-                characterClass: charState.classId,
-                color:          charState.color,
+                name:      document.getElementById('hero-name').value.trim(),
+                class:     charState.classId,
+                color:     charState.color,
+                skin:      charState.skin,
+                hair:      charState.hair,
+                origin:    charState.origin,
+                trait:     charState.trait,
+                oath:      charState.oath,
+                companion: charState.companion,
             };
 
-            showGameScreen();
+            if (window.Game._started) {
+                showScreen('game-screen');
+                Network.joinGame(window.playerConfig);
+            } else {
+                showGameScreen();
+            }
         }
+
+        /* A rejected hero goes back to the creator with the server's reason */
+        Network.on('error:join', ({ message }) => {
+            showScreen('char-screen');
+            document.getElementById('char-error').textContent = message;
+        });
+
+        document.getElementById('char-back').addEventListener('click', prevStep);
+        document.getElementById('char-next').addEventListener('click', nextStep);
     </script>
 
 </body>

@@ -560,6 +560,15 @@ class UIManager {
             });
             box.appendChild(table);
 
+            // Origin, trait, oath and companion from hero creation
+            if (profile.originName) {
+                box.appendChild(this._el('div', 'panel-section-title',
+                    [profile.originName, profile.traitName].filter(Boolean).join(' · ')));
+                box.appendChild(this._el('div', 'inv-desc', profile.originStory));
+            }
+            if (profile.oathText) box.appendChild(this._el('div', 'inspect-oath', `“${profile.oathText}”`));
+            if (profile.companionName) box.appendChild(this._el('div', 'inv-desc', `Travels with ${profile.companionName}`));
+
             // Equipped gear
             box.appendChild(this._el('div', 'panel-section-title', 'Equipment'));
             ['head', 'weapon', 'armor'].forEach(slot => {

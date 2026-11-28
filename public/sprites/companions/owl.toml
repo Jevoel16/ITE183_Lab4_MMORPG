@@ -1,0 +1,41 @@
+size = [12, 10]
+symmetry = "none"
+fps = 4
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"b" = "#8a6040"
+"B" = "#5a3c24"
+"c" = "#e8d8b0"
+"y" = "#f0d080"
+
+[[frames]]
+name = "walk-1"
+rows = """
+...k....k...
+...kkkkkk...
+..kbbbbbbk..
+..kcykkcyk..
+..kbbyybbk..
+.kBbccccbBk.
+kBBbccccbBBk
+.kBbbccbbBk.
+..kbbbbbbk..
+...kk..kk...
+"""
+
+[[frames]]
+name = "walk-2"
+rows = """
+...k....k...
+...kkkkkk...
+..kbbbbbbk..
+..kcykkcyk..
+..kbbyybbk..
+..kbccccbk..
+.kBbccccbBk.
+kBBbbccbbBBk
+.kkbbbbbbkk.
+...kk..kk...
+"""

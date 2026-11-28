@@ -1,7 +1,7 @@
 /**
  * gameData.js — Static game data for Realms of Etheryn
  * Exports: ITEMS, MAX_LEVEL, CLASSES, SKILLS, QUESTS, QUEST_CHAIN, ROOMS,
- *          MONSTER_TEMPLATES, MONSTER_SPAWNS
+ *          MONSTER_TEMPLATES, MONSTER_SPAWNS, and the hero creation options
  *
  * Damage model: every hit is either 'physical' or 'magic'.
  *   physical → scales with ATK, reduced by the target's DEF
@@ -142,6 +142,25 @@ const ITEMS = {
         manaAmount: 40,
         price: 12,
         description: 'Restores 40 MP.',
+    },
+    dented_helm: {
+        id: 'dented_helm',
+        name: 'Dented Helm',
+        type: 'head',
+        defBonus: 1,
+        resBonus: 1,
+        price: 0,
+        shop: false,
+        description: 'Still bears the crest of a fallen order. +1 DEF, +1 RES',
+    },
+    prayer_charm: {
+        id: 'prayer_charm',
+        name: 'Prayer Charm',
+        type: 'head',
+        resBonus: 2,
+        price: 0,
+        shop: false,
+        description: 'A sun token from the Order of Dawn. +2 RES',
     },
     goblin_crown: {
         id: 'goblin_crown',
@@ -482,7 +501,68 @@ const MONSTER_SPAWNS = {
     ],
 };
 
+// ─── Hero Creation Options ─────────────────────────────────────────────────────
+// Checked on the server in player:join (server/hero.js); the client reads them
+// from GET /api/hero-options.
+const SKIN_TONES  = ['#f3d2b0', '#e8c88a', '#c08a5a', '#7a4b2a'];
+const HAIR_COLORS = ['#2a1a10', '#6a4020', '#c07830', '#e8d070', '#d0d0d8', '#a02828'];
+
+// gold / potions / headItem are given once, at creation. The other fields
+// are lasting perks read by getPlayerStats and the regen tick.
+const ORIGINS = {
+    orphan: {
+        name: 'Market Orphan',
+        story: 'Grew up running errands for Pip in the Market. Knows the price of everything.',
+        perk: '+30 starting gold and 2 extra Health Potions',
+        gold: 30, potions: { health_potion: 2 },
+    },
+    knight: {
+        name: 'Exiled Knight',
+        story: 'Cast out of a fallen order, still wearing its dented helm.',
+        perk: '+2 DEF and a Dented Helm',
+        def: 2, headItem: 'dented_helm',
+    },
+    hermit: {
+        name: 'Forest Hermit',
+        story: 'Lived alone at the edge of the Doomwood until the spirits went quiet.',
+        perk: '+3 MP regen and 2 extra Mana Potions',
+        mpRegen: 3, potions: { mana_potion: 2 },
+    },
+    acolyte: {
+        name: 'Dawn Acolyte',
+        story: 'Trained by the last priest of the Order of Dawn before the Night of Ash.',
+        perk: '+20% healing and a Prayer Charm',
+        healMult: 0.2, headItem: 'prayer_charm',
+    },
+};
+
+const TRAITS = {
+    brave:    { name: 'Brave',    perk: '+10% critical hit chance', crit: 0.1 },
+    stalwart: { name: 'Stalwart', perk: '+3 DEF',                   def: 3 },
+    swift:    { name: 'Swift',    perk: '+15% walk speed',          speed: 0.15 },
+    wise:     { name: 'Wise',     perk: '+20 max MP',               maxMp: 20 },
+};
+
+const OATHS = [
+    'I will not let the last light go out.',
+    'No town burns while I stand.',
+    'I will find Sephiron and bring him home.',
+    'Gold first. Glory if there is time.',
+];
+
+const COMPANIONS = {
+    fox:  { name: 'Ember the Fox' },
+    owl:  { name: 'Hoot the Owl' },
+    wisp: { name: 'A Lost Wisp' },
+};
+
 module.exports = {
+    SKIN_TONES,
+    HAIR_COLORS,
+    ORIGINS,
+    TRAITS,
+    OATHS,
+    COMPANIONS,
     ITEMS,
     MAX_LEVEL,
     CLASSES,

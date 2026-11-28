@@ -23,11 +23,13 @@ const { createAuthRouter, sessionFromRequest } = require('./auth');
 const {
     ITEMS, MAX_LEVEL, CLASSES, SKILLS, QUESTS, QUEST_CHAIN, ROOMS,
     MONSTER_TEMPLATES, MONSTER_SPAWNS, SUMMON_POINTS,
+    SKIN_TONES, HAIR_COLORS, ORIGINS, TRAITS, OATHS, COMPANIONS,
 } = require('./gameData');
+const { validateHero, originStart, withHeroDefaults } = require('./hero');
 
 const {
     clamp, xDistance, randInt,
-    getPlayerStats, calcDamage, calcBasicAttack, calcSkillDamage, calcMonsterDamage,
+    getPlayerStats, heroPerks, calcDamage, calcBasicAttack, calcSkillDamage, calcMonsterDamage,
     xpToNextLevel,
     sanitise, publicPlayer,
 } = require('./utils');
@@ -73,6 +75,11 @@ app.get('/api/classes', (req, res) => {
     res.json(Object.fromEntries(Object.entries(CLASSES).map(([id, cls]) => [
         id, { ...cls, skills: SKILLS[id] ?? [] },
     ])));
+});
+
+// Choices for the hero creation screen
+app.get('/api/hero-options', (req, res) => {
+    res.json({ skinTones: SKIN_TONES, hairColors: HAIR_COLORS, origins: ORIGINS, traits: TRAITS, oaths: OATHS, companions: COMPANIONS });
 });
 
 const PORT = process.env.PORT || 3000;
@@ -253,10 +260,10 @@ function starterEquipment(cls) {
 
 /** The part of a player that is kept on the account between visits. */
 function heroSnapshot(player) {
-    const { name, class: cls, color, level, xp, gold, maxHp, maxMp,
-        inventory, equipment, quest, completedQuests } = player;
-    return { name, class: cls, color, level, xp, gold, maxHp, maxMp,
-        inventory, equipment, quest, completedQuests };
+    const { name, class: cls, color, skin, hair, origin, trait, oath, companion,
+        level, xp, gold, maxHp, maxMp, inventory, equipment, quest, completedQuests } = player;
+    return { name, class: cls, color, skin, hair, origin, trait, oath, companion,
+        level, xp, gold, maxHp, maxMp, inventory, equipment, quest, completedQuests };
 }
 
 function restoreHero(player, hero) {
@@ -1009,7 +1016,7 @@ setInterval(() => {
 
         // MP regen (private)
         if (player.mp < player.maxMp) {
-            player.mp = Math.min(player.maxMp, player.mp + 5);
+            player.mp = Math.min(player.maxMp, player.mp + 5 + heroPerks(player).mpRegen);
             if (socket) socket.emit('player:mpRegen', { mp: player.mp, maxMp: player.maxMp });
         }
 
@@ -1051,18 +1058,31 @@ io.on('connection', (socket) => {
     socket.emit('server:hello', { buildId: BUILD_ID, time: Date.now() });
 
     // ── player:join ─────────────────────────────────────────────────────────────
-    socket.on('player:join', ({ name, characterClass, color } = {}) => {
+    socket.on('player:join', (input = {}) => {
         if (players.has(socket.id)) return;   // ignore duplicate joins
+
+        // A saved hero comes back as it was; a new one must pass validateHero
+        const saved = accounts.get(accountKey)?.hero;
+        let hero;
+        if (saved) {
+            hero = withHeroDefaults(saved);
+        } else {
+            const result = validateHero(input);
+            if (result.error) {
+                socket.emit('error:join', { message: result.error });
+                return;
+            }
+            hero = result.hero;
+        }
 
         // One live hero per account: an older tab of the same account is closed
         disconnectAccount(accountKey, socket.id);
 
-        const saved     = accounts.get(accountKey)?.hero;
-        const safeName  = saved?.name ?? (sanitise(name, 20) || 'Adventurer');
-        const cls       = saved?.class ?? (CLASSES[characterClass] ? characterClass : 'warrior');
-        const safeColor = saved?.color ?? (/^#[0-9A-Fa-f]{3,6}$/.test(color) ? color : '#4fc3f7');
+        const safeName  = hero.name;
+        const cls       = hero.class;
         const classData = CLASSES[cls];
         const spawnRoom = ROOMS['etheryn-town'];
+        const start     = originStart(hero.origin, hero.trait, classData);
 
         // Fresh level-1 character
         const player = {
@@ -1073,14 +1093,20 @@ io.on('connection', (socket) => {
             room:            spawnRoom.id,
             hp:              classData.maxHp,
             maxHp:           classData.maxHp,
-            mp:              classData.maxMp,
-            maxMp:           classData.maxMp,
+            mp:              start.maxMp,
+            maxMp:           start.maxMp,
             level:           1,
             xp:              0,
             xpToLevel:       xpToNextLevel(1),
-            gold:            40,
+            gold:            start.gold,
             class:           cls,
-            color:           safeColor,
+            color:           hero.color,
+            skin:            hero.skin,
+            hair:            hero.hair,
+            origin:          hero.origin,
+            trait:           hero.trait,
+            oath:            hero.oath,
+            companion:       hero.companion,
             buffAtk:         0,
             buffAtkExpiry:   0,
             berserkUntil:    0,
@@ -1091,8 +1117,8 @@ io.on('connection', (socket) => {
             downed:          false,
             downedUntil:     0,
             downedTimer:     null,
-            inventory:       [],
-            equipment:       starterEquipment(cls),
+            inventory:       start.inventory,
+            equipment:       { ...starterEquipment(cls), ...(start.head ? { head: start.head } : {}) },
             attackCooldown:  0,
             facing:          'right',
             skillCooldowns:  {},
@@ -1345,15 +1371,15 @@ io.on('connection', (socket) => {
                 break;
 
             case 'heal_self':
-                healPlayer(player, skill.power + getPlayerStats(player).mag, socket.id);
+                healPlayer(player, Math.round((skill.power + getPlayerStats(player).mag) * getPlayerStats(player).healMult), socket.id);
                 break;
 
             case 'heal_ally':
-                healPlayer(target.entity, skill.power + getPlayerStats(player).mag, socket.id);
+                healPlayer(target.entity, Math.round((skill.power + getPlayerStats(player).mag) * getPlayerStats(player).healMult), socket.id);
                 break;
 
             case 'heal_area': {
-                const amount = skill.power + Math.floor(getPlayerStats(player).mag / 2);
+                const amount = Math.round((skill.power + Math.floor(getPlayerStats(player).mag / 2)) * getPlayerStats(player).healMult);
                 alliesAround(player, skill.radius).forEach(p => healPlayer(p, amount, socket.id));
                 break;
             }
@@ -1385,7 +1411,14 @@ io.on('connection', (socket) => {
 
         // Public profile without inventory or gold
         const { inventory, gold, ...profile } = publicPlayer(target);
-        socket.emit('player:inspected', profile);
+        socket.emit('player:inspected', {
+            ...profile,
+            originName:  ORIGINS[target.origin]?.name ?? null,
+            originStory: ORIGINS[target.origin]?.story ?? null,
+            traitName:   TRAITS[target.trait]?.name ?? null,
+            oathText:    OATHS[target.oath] ?? null,
+            companionName: COMPANIONS[target.companion]?.name ?? null,
+        });
     });
 
     // ── duel:request ─────────────────────────────────────────────────────────────

@@ -1,0 +1,40 @@
+size = [12, 10]
+symmetry = "none"
+fps = 4
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"o" = "#e07a2c"
+"O" = "#a04e18"
+"w" = "#f4f0e0"
+
+[[frames]]
+name = "walk-1"
+rows = """
+.........k.k
+........koko
+k.......kooo
+ok.....kooow
+Ook..kkoooOk
+.Ookoooooook
+..kooooooook
+..kOwwwwOOk.
+..kk.k..kk.k
+............
+"""
+
+[[frames]]
+name = "walk-2"
+rows = """
+.........k.k
+........koko
+.k......kooo
+kok....kooow
+.Ookkkkoooo.
+..Oooooooooo
+..kooooooook
+..kOwwwwOOk.
+...kk..k.kk.
+............
+"""

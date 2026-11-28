@@ -1,0 +1,39 @@
+size = [12, 10]
+symmetry = "horizontal"
+fps = 4
+
+[palette]
+"." = "transparent"
+"a" = "#3a7bd5"
+"b" = "#80e0ff"
+"c" = "#e0f8ff"
+
+[[frames]]
+name = "walk-1"
+rows = """
+......
+....aa
+...abb
+..abbc
+..abcc
+..abcc
+...abb
+....ab
+.....a
+......
+"""
+
+[[frames]]
+name = "walk-2"
+rows = """
+....aa
+...abb
+..abbc
+..abcc
+..abcc
+...abb
+....ab
+...a.a
+......
+......
+"""
