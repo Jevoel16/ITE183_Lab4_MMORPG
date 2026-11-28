@@ -1660,6 +1660,7 @@
     <script src="/js/audio.js"></script>
     <script src="/js/input.js"></script>
     <script src="/js/network.js"></script>
+    <script src="/js/sprites.js"></script>
     <script src="/js/renderer.js"></script>
     <script src="/js/ui.js"></script>
     <script src="/js/game.js"></script>
@@ -1853,17 +1854,14 @@
             ctx.fillStyle = grd;
             ctx.fillRect(0, 0, W, H);
 
-            /* Body, head, eyes, legs */
-            ctx.fillStyle = charState.color;
-            ctx.fillRect(W/2 - 12, H*0.35, 24, 30);
-            ctx.fillStyle = '#f5deb3';
-            ctx.beginPath(); ctx.arc(W/2, H*0.28, 14, 0, Math.PI*2); ctx.fill();
-            ctx.fillStyle = '#222';
-            ctx.beginPath(); ctx.arc(W/2 - 5, H*0.27, 2.5, 0, Math.PI*2); ctx.fill();
-            ctx.beginPath(); ctx.arc(W/2 + 5, H*0.27, 2.5, 0, Math.PI*2); ctx.fill();
-            ctx.fillStyle = charState.color + 'cc';
-            ctx.fillRect(W/2 - 12, H*0.65, 10, 16);
-            ctx.fillRect(W/2 + 2,  H*0.65, 10, 16);
+            /* Class sprite at 2x, feet on the ground line (retry until the sheet loads) */
+            const sprite = Sprites.getFrame(charState.classId, charState.color, 'idle', false);
+            if (sprite) {
+                ctx.imageSmoothingEnabled = false;
+                ctx.drawImage(sprite, W/2 - 18, H*0.72 - 72, 36, 72);
+            } else {
+                setTimeout(updatePreview, 100);
+            }
 
             /* Class icon + name label */
             ctx.font = '22px serif';
