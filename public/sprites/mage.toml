@@ -1,0 +1,137 @@
+size = [18, 36]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"s" = "#e8c88a"
+"m" = "#ff00ff"
+"n" = "#b000b0"
+"y" = "#c8c8ff"
+"b" = "#8a6020"
+"c" = "#80e0ff"
+"C" = "#e0f8ff"
+
+[[frames]]
+name = "idle"
+rows = """
+........k.........
+.......kmk........
+.......kmk........
+......kmmnk..kkkk.
+......kmmnk..kcCk.
+.....kmmmmnk.kcck.
+.....kmmmmnk.kkkk.
+....kmmmmmmnk.kbk.
+....kmmmmmmnk.kbk.
+..kkkkkkkkkkkkkbk.
+....kssssssk..kbk.
+....kssssksk..kbk.
+....kssssssk..kbk.
+.....kssssk...kbk.
+....kmmmmmmk..kbk.
+...kmmymmmmmkkssk.
+...kmmmmmmmmk.kbk.
+...kmmmmmymmk.kbk.
+..kmmmmmmmmnk.kbk.
+..kmmmmmmmmnk.kbk.
+..kmmmymmmmnk.kbk.
+..kmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmymmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmymmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.knnnnnnnnnnk.kbk.
+.kkkkkkkkkkkk.kkk.
+"""
+
+[[frames]]
+name = "walk-1"
+rows = """
+........k.........
+.......kmk........
+.......kmk........
+......kmmnk..kkkk.
+......kmmnk..kcCk.
+.....kmmmmnk.kcck.
+.....kmmmmnk.kkkk.
+....kmmmmmmnk.kbk.
+....kmmmmmmnk.kbk.
+..kkkkkkkkkkkkkbk.
+....kssssssk..kbk.
+....kssssksk..kbk.
+....kssssssk..kbk.
+.....kssssk...kbk.
+....kmmmmmmk..kbk.
+...kmmymmmmmkkssk.
+...kmmmmmmmmk.kbk.
+...kmmmmmymmk.kbk.
+..kmmmmmmmmnk.kbk.
+..kmmmmmmmmnk.kbk.
+..kmmmymmmmnk.kbk.
+..kmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmymmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmymmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+..knnnnnnnnnk.kbk.
+.kk.......kk..kkk.
+"""
+
+[[frames]]
+name = "walk-2"
+rows = """
+........k.........
+.......kmk........
+.......kmk........
+......kmmnk..kkkk.
+......kmmnk..kcCk.
+.....kmmmmnk.kcck.
+.....kmmmmnk.kkkk.
+....kmmmmmmnk.kbk.
+....kmmmmmmnk.kbk.
+..kkkkkkkkkkkkkbk.
+....kssssssk..kbk.
+....kssssksk..kbk.
+....kssssssk..kbk.
+.....kssssk...kbk.
+....kmmmmmmk..kbk.
+...kmmymmmmmkkssk.
+...kmmmmmmmmk.kbk.
+...kmmmmmymmk.kbk.
+..kmmmmmmmmnk.kbk.
+..kmmmmmmmmnk.kbk.
+..kmmmymmmmnk.kbk.
+..kmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmymmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmymmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.kmmmmmmmmmnk.kbk.
+.knnnnnnnnnk..kbk.
+....kkk.kk....kkk.
+"""
