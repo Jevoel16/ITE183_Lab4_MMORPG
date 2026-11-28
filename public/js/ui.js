@@ -54,7 +54,6 @@ class UIManager {
         }));
         this.elPotionHp = document.getElementById('count-f');
         this.elPotionMp = document.getElementById('count-g');
-        this.elTargetMenu = document.getElementById('target-menu');
 
         // Minimap
         const mm = document.getElementById('minimap');
@@ -743,53 +742,12 @@ class UIManager {
     // ─────────────────────────────────────────────
     //  TARGET PICKER (targeted skills)
     // ─────────────────────────────────────────────
-    /**
-     * List of targets for a skill; number keys 1–9 pick too.
-     * @param {string} title
-     * @param {Array<{id,label,sub,hpPct,targetType}>} entries
-     * @param {Function} onPick (entry) => void
-     */
-    showTargetPicker(title, entries, onPick) {
-        const menu = this.elTargetMenu;
-        menu.replaceChildren();
-        menu.appendChild(this._el('div', 'tm-title', title));
-
-        // One row per target
-        this._pickerEntries = entries;
-        this._pickerOnPick  = onPick;
-        entries.slice(0, 9).forEach((e, i) => {
-            const row = this._el('button', 'tm-row');
-            row.appendChild(this._el('span', 'tm-key', String(i + 1)));
-            const info = this._el('span', 'tm-info');
-            info.appendChild(this._el('span', 'tm-name', e.label));
-            const bar  = this._el('span', 'tm-bar');
-            const fill = this._el('span', 'tm-bar-fill');
-            fill.style.width = `${Math.max(0, Math.min(100, e.hpPct * 100))}%`;
-            bar.appendChild(fill);
-            info.appendChild(bar);
-            row.appendChild(info);
-            row.appendChild(this._el('span', 'tm-sub', e.sub));
-            row.addEventListener('click', () => this.pickTarget(i));
-            menu.appendChild(row);
-        });
-        menu.appendChild(this._el('div', 'tm-hint', 'Press 1–9 or click · Esc to cancel'));
-        menu.classList.add('open');
-    }
-
-    isPickerOpen() {
-        return this.elTargetMenu.classList.contains('open');
-    }
-
-    /** Pick entry i (0-based); ignores out-of-range indices. */
-    pickTarget(i) {
-        const entry = this._pickerEntries?.[i];
-        if (!entry || !this.isPickerOpen()) return;
-        this.hideTargetPicker();
-        this._pickerOnPick(entry);
-    }
-
-    hideTargetPicker() {
-        this.elTargetMenu.classList.remove('open');
+    /** Highlight the skill being aimed and say how to cast or cancel it. */
+    setAiming(skill) {
+        document.querySelectorAll('.skill-slot.aiming').forEach(s => s.classList.remove('aiming'));
+        if (!skill) return;
+        document.getElementById(`slot-${skill.key.toLowerCase()}`)?.classList.add('aiming');
+        this.showToast(`${skill.name}: left-click ${skill.targeting === 'enemy' ? 'an enemy' : 'an ally'} · right-click or Esc to cancel`, 'info', 2500);
     }
 
     // ─────────────────────────────────────────────
@@ -862,7 +820,6 @@ class UIManager {
     /** Escape key: close whatever is open. */
     closeAll() {
         this.hidePlayerMenu();
-        this.hideTargetPicker();
         this.closeModal();
     }
 }

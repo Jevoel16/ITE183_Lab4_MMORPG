@@ -104,6 +104,7 @@ class CanvasRenderer {
         this.drawProps(s.room);
         this.drawExitSigns(s.room, s.roomNames || {});
         (s.room.portals || []).forEach(p => this.drawPortal(s.room, p, s.roomNames || {}, s.hoverId === p.id));
+        this.drawAimRange(s);
         (s.room.npcs || []).forEach(n => this.drawNPC(s.room, n, s.npcMarkers?.[n.id], s.hoverId === n.id));
         this.drawMonsters(s);
         this.drawPlayers(s);
@@ -322,6 +323,25 @@ class CanvasRenderer {
         ctx.font = 'bold 12px Cinzel, serif';
         ctx.textAlign = 'center';
         ctx.fillText(`✦ ${roomNames[portal.to] || portal.label} ✦`, sx, sy - 52);
+    }
+
+    /** Dashed ring on the ground showing the aimed skill's reach. */
+    drawAimRange(s) {
+        const self = s.players?.[s.selfId];
+        if (!s.aimRange || !self) return;
+        const { ctx } = this;
+        const sx = self.x - this.camera.x;
+        const gy = this._groundY();
+        ctx.save();
+        ctx.strokeStyle = 'rgba(240,208,128,0.85)';
+        ctx.fillStyle = 'rgba(240,208,128,0.08)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.ellipse(sx, gy, s.aimRange, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
     }
 
     // ─────────────────────────────────────────────

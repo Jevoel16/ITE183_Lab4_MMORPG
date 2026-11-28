@@ -31,6 +31,7 @@ class GameController {
             duelOpponentId:  null,
             duelIds:         [],        // both duelists' ids, for the ⚔ marker
             hoverId:         null,
+            aim:             NOT_AIMING,  // click-to-cast state (see targeting.js)
         };
 
         // Movement / interaction tuning (px, ms)
@@ -136,6 +137,7 @@ class GameController {
             // Escape: leave chat, or close menus and cancel the current action
             if (e.key === 'Escape') {
                 if (this._isTyping()) { document.activeElement.blur(); return; }
+                if (this.state.aim.status === AimStatus.AIMING) { this._setAim({ type: 'cancel' }); return; }
                 UI.closeAll();
                 this.state.action = null;
                 return;
@@ -152,21 +154,15 @@ class GameController {
             }
             if (e.repeat) return;
 
-            // Number keys pick from an open target picker
-            if (/^[1-9]$/.test(key) && UI.isPickerOpen()) {
-                UI.pickTarget(Number(key) - 1);
-                return;
-            }
-
-            // One-shot hotkeys: Q W E R skills, F / G potions, J K L panels
+            // One-shot hotkeys: Q W E R skills, 1 / 2 potions, ` K L panels
             switch (key) {
                 case 'q': this.useSkill(0); break;
                 case 'w': this.useSkill(1); break;
                 case 'e': this.useSkill(2); break;
                 case 'r': this.useSkill(3); break;
-                case 'f': this.usePotion('health_potion'); break;
-                case 'g': this.usePotion('mana_potion');   break;
-                case 'j': UI.togglePanel('inventory'); break;
+                case '1': this.usePotion('health_potion'); break;
+                case '2': this.usePotion('mana_potion');   break;
+                case '`': UI.togglePanel('inventory'); e.preventDefault(); break;
                 case 'k': UI.togglePanel('quests');    break;
                 case 'l': UI.togglePanel('stats');     break;
                 case 't': this.toggleAutoBattle();     break;
@@ -193,21 +189,33 @@ class GameController {
     _bindMouse() {
         const canvas = document.getElementById('game-canvas');
 
-        // Left click: interact / move
+        // Right click: move / attack / talk / portal, or put away an aimed skill
+        canvas.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            UI.hidePlayerMenu();
+            if (this.state.aim.status === AimStatus.AIMING) { this._setAim({ type: 'cancel' }); return; }
+            this._handleWorldClick(this._eventToWorld(e, canvas), e);
+        });
+
+        // Left click: cast the aimed skill on a target, or open a player's menu
         canvas.addEventListener('click', e => {
             UI.hidePlayerMenu();
             const world = this._eventToWorld(e, canvas);
-            this._handleWorldClick(world, e);
+            if (this.state.aim.status === AimStatus.AIMING) { this._confirmAim(world); return; }
+            const hit = this._hitTest(world);
+            if (hit?.kind === 'player') this._openPlayerMenu(hit, e);
         });
 
-        // Hover highlight + pointer cursor
+        // Hover highlight; while aiming only valid targets light up
         canvas.addEventListener('mousemove', e => {
-            const hit = this._hitTest(this._eventToWorld(e, canvas));
-            this.state.hoverId  = hit ? hit.id : null;
-            canvas.style.cursor = hit ? 'pointer' : 'crosshair';
+            const aiming = this.state.aim.status === AimStatus.AIMING;
+            const hit = this._hitTest(this._eventToWorld(e, canvas), aiming);
+            const skill = aiming ? this.state.skills[this.state.aim.skillIndex] : null;
+            const valid = hit && (!skill || !targetError(skill, hit, this._targetContext()));
+            this.state.hoverId  = valid ? hit.id : null;
+            canvas.style.cursor = aiming ? 'crosshair' : hit ? 'pointer' : 'default';
         });
         canvas.addEventListener('mouseleave', () => { this.state.hoverId = null; });
-        canvas.addEventListener('contextmenu', e => e.preventDefault());
     }
 
     _bindHud() {
@@ -235,7 +243,7 @@ class GameController {
      * the one whose centre is closest horizontally wins.
      * @returns {{kind:'monster'|'player'|'npc'|'portal', id:string, entity:object}|null}
      */
-    _hitTest({ x, y }) {
+    _hitTest({ x, y }, includeSelf = false) {
         const { room, players, monsters, selfId } = this.state;
         if (!room) return null;
         const g = room.groundY;
@@ -247,7 +255,7 @@ class GameController {
             if (!m.isDead && m.hp > 0 && inBox(m.x, m.width / 2 + 6, m.height + 25)) hits.push({ kind: 'monster', id: m.id, entity: m });
         });
         Object.values(players).forEach(p => {
-            if (p.id !== selfId && inBox(p.x, 22, 115)) hits.push({ kind: 'player', id: p.id, entity: p });
+            if ((includeSelf || p.id !== selfId) && inBox(p.x, 22, 115)) hits.push({ kind: 'player', id: p.id, entity: p });
         });
         (room.npcs || []).forEach(n => {
             if (inBox(n.x, 28, 115)) hits.push({ kind: 'npc', id: n.id, entity: n });
@@ -262,7 +270,6 @@ class GameController {
 
     _handleWorldClick(world, e) {
         if (!this.state.room || this._roomChangePending || this._self()?.downed) return;
-        UI.hideTargetPicker();
         const hit = this._hitTest(world);
 
         // Empty ground: walk there (clamped so walls without a path are reachable)
@@ -285,17 +292,46 @@ class GameController {
                 this.state.action = { type: 'portal', id: hit.id };
                 break;
             case 'player':
-                // Clicking your duel opponent attacks them; anyone else opens the menu
-                if (hit.id === this.state.duelOpponentId) {
+                // Right-clicking someone you may fight attacks them; anyone else opens the menu
+                if (this._targetContext().enemyIds.includes(hit.id)) {
                     this.state.action = { type: 'attack', id: hit.id, targetType: 'player' };
                 } else {
-                    UI.showPlayerMenu(e.clientX, e.clientY, hit.entity, {
-                        onDuel:    () => { this.state.action = { type: 'player', id: hit.id }; },
-                        onInspect: () => Network.inspectPlayer(hit.id),
-                    });
+                    this._openPlayerMenu(hit, e);
                 }
                 break;
         }
+    }
+
+    _openPlayerMenu(hit, e) {
+        UI.showPlayerMenu(e.clientX, e.clientY, hit.entity, {
+            onDuel:    () => { this.state.action = { type: 'player', id: hit.id }; },
+            onInspect: () => Network.inspectPlayer(hit.id),
+        });
+    }
+
+    /** Players you may attack, and players busy in a fight you're not part of. */
+    _targetContext() {
+        const S = this.state;
+        return {
+            enemyIds:   S.duelOpponentId ? [S.duelOpponentId] : [],
+            blockedIds: S.duelIds.filter(id => id !== S.selfId && id !== S.duelOpponentId),
+        };
+    }
+
+    _setAim(event) {
+        this.state.aim = aimTransition(this.state.aim, event);
+        const skill = this.state.aim.status === AimStatus.AIMING ? this.state.skills[this.state.aim.skillIndex] : null;
+        UI.setAiming(skill);
+    }
+
+    /** Left-click while aiming: cast on a valid target (walking into range first). */
+    _confirmAim(world) {
+        const skill = this.state.skills[this.state.aim.skillIndex];
+        const hit = this._hitTest(world, true);
+        const error = skill ? targetError(skill, hit, this._targetContext()) : 'Pick a target.';
+        if (error) { UI.showToast(error, 'error', 1200); return; }
+        this.state.action = { type: 'cast', skill, id: hit.id, targetType: hit.kind === 'monster' ? 'monster' : 'player' };
+        this._setAim({ type: 'confirm' });
     }
 
     // ─────────────────────────────────────────────
@@ -326,6 +362,7 @@ class GameController {
             monsters:   this.state.monsters,
             targetId:   this.state.action?.type === 'attack' ? this.state.action.id : null,
             hoverId:    this.state.hoverId,
+            aimRange:   this.state.aim.status === AimStatus.AIMING ? this.state.skills[this.state.aim.skillIndex]?.range ?? null : null,
             npcMarkers: this._npcMarkers(),
             duelIds:    this.state.duelIds,
         });
@@ -763,67 +800,15 @@ class GameController {
             return;
         }
 
-        // Self / area skills cast immediately
+        // Self / area skills cast immediately; targeted ones start aiming
         if (skill.targeting === 'none') {
             Network.useSkill(skill.id, null, null);
             return;
         }
-
-        // Targeted skills open the picker
-        this._openTargetPicker(skill);
+        this._setAim({ type: 'aim', skillIndex: index });
     }
 
-    /** Build the ally / enemy list for a targeted skill and show the picker. */
-    _openTargetPicker(skill) {
-        const S    = this.state;
-        const self = this._self();
-        const dist = e => `${Math.round(Math.abs(e.x - self.x))}px`;
-        let entries = [];
-
-        if (skill.targeting === 'enemy') {
-            // Living monsters, current target first, then nearest
-            const current = S.action?.type === 'attack' ? S.action.id : null;
-            entries = Object.values(S.monsters)
-                .filter(m => !m.isDead && m.hp > 0)
-                .sort((a, b) => (b.id === current) - (a.id === current) || Math.abs(a.x - self.x) - Math.abs(b.x - self.x))
-                .map(m => ({ id: m.id, targetType: 'monster', label: m.name, sub: dist(m), hpPct: m.hp / m.maxHp }));
-
-            // Duel opponent
-            const opp = S.players[S.duelOpponentId];
-            if (opp && !opp.downed) {
-                entries.unshift({ id: opp.id, targetType: 'player', label: `⚔ ${opp.name}`, sub: dist(opp), hpPct: opp.hp / opp.maxHp });
-            }
-        } else {
-            // Allies: Revive lists only the downed, heals list everyone else (self first)
-            const wantDowned = skill.kind === 'revive';
-            entries = Object.values(S.players)
-                .filter(p => Boolean(p.downed) === wantDowned)
-                .filter(p => p.id === S.selfId || !S.duelIds.includes(p.id) || p.id === S.duelOpponentId)
-                .sort((a, b) => (b.id === S.selfId) - (a.id === S.selfId) || Math.abs(a.x - self.x) - Math.abs(b.x - self.x))
-                .map(p => ({
-                    id: p.id, targetType: 'player',
-                    label: p.id === S.selfId ? `${p.name} (you)` : p.name,
-                    sub: p.downed ? `downed · ${dist(p)}` : `${p.hp}/${p.maxHp} · ${dist(p)}`,
-                    hpPct: p.hp / p.maxHp,
-                }));
-        }
-
-        // Nothing to pick
-        if (entries.length === 0) {
-            const msg = skill.targeting === 'enemy' ? 'No enemies here.'
-                : skill.kind === 'revive' ? 'No fallen allies to revive.' : 'No allies here.';
-            UI.showToast(msg, 'error', 1500);
-            return;
-        }
-
-        // Walk into range (if needed), then cast
-        UI.showTargetPicker(`${skill.key} · ${skill.name} — choose ${skill.targeting === 'enemy' ? 'an enemy' : 'an ally'}`,
-            entries, entry => {
-                this.state.action = { type: 'cast', skill, id: entry.id, targetType: entry.targetType };
-            });
-    }
-
-    /** F = Health Potion, G = Mana Potion. */
+    /** 1 = Health Potion, 2 = Mana Potion. */
     usePotion(itemId) {
         const self = this._self();
         if (!self || self.downed) return;
@@ -923,7 +908,7 @@ class GameController {
 
             UI.setSkills(S.skills);
             UI.closeModal();
-            UI.hideTargetPicker();
+            this._setAim({ type: 'cancel' });
             if (data.self.downed) UI.showDowned(data.self.downedUntil, () => Network.respawn());   // already local (converted above)
             UI.refreshPanel();
 
