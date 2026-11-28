@@ -595,7 +595,7 @@ class UIManager {
      * @param {number} x  Page x
      * @param {number} y  Page y
      * @param {object} player
-     * @param {object} actions { onDuel, onInspect }
+     * @param {object} actions { onChallenge, onInspect, onInvite }
      */
     showPlayerMenu(x, y, player, actions) {
         const menu = this.elPlayerMenu;
@@ -604,7 +604,7 @@ class UIManager {
         // Header + buttons
         menu.appendChild(this._el('div', 'pm-title', player.name));
         menu.appendChild(this._el('div', 'pm-sub', `Lv ${player.level} ${this._capFirst(player.class)}`));
-        menu.appendChild(this._btn('⚔ Duel', () => { this.hidePlayerMenu(); actions.onDuel(); }, 'btn-small btn-gold'));
+        menu.appendChild(this._btn('⚔ Challenge', () => { this.hidePlayerMenu(); actions.onChallenge(); }, 'btn-small btn-gold'));
         if (actions.onInvite) menu.appendChild(this._btn('Invite to party', () => { this.hidePlayerMenu(); actions.onInvite(); }, 'btn-small'));
         menu.appendChild(this._btn('🔍 Inspect', () => { this.hidePlayerMenu(); actions.onInspect(); }, 'btn-small'));
         menu.appendChild(this._btn('Cancel', () => this.hidePlayerMenu(), 'btn-small'));
@@ -623,7 +623,7 @@ class UIManager {
     // ─────────────────────────────────────────────
     //  DUEL
     // ─────────────────────────────────────────────
-    /** Incoming duel or party invite with Accept / Decline; auto-declines after 15 s. */
+    /** Incoming arena challenge or party invite with Accept / Decline; auto-declines after 15 s. */
     showRequest(text, onAccept, onDecline) {
         const toast = this._el('div', 'toast duel-toast');
         toast.appendChild(this._el('div', '', text));
@@ -759,7 +759,7 @@ class UIManager {
 
     /**
      * 3 · 2 · 1 · FIGHT! in the sky until `startsAt`.
-     * @param {string} opponentName
+     * @param {string} opponentName  one name, or the other side joined with ' & '
      * @param {number} startsAt  Server timestamp when attacks unlock
      */
     duelCountdown(opponentName, startsAt) {

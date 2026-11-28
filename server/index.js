@@ -27,6 +27,9 @@ const {
 } = require('./gameData');
 const { validateHero, originStart, withHeroDefaults } = require('./hero');
 const { createPartyBook, canRelayVoice } = require('./party');
+const {
+    CHALLENGE_MS, MatchStatus, matchTransition, createMatch, teamOf, areEnemies, winnerIfOver, arenaSpawns,
+} = require('./match');
 
 const {
     clamp, xDistance, randInt,
@@ -120,11 +123,8 @@ const AGGRO_TIMEOUT = 5000;
 /** After giving up, the monster ignores that player's proximity for this long. */
 const AGGRO_IGNORE_MS = 5000;
 
-/** Duelists are placed this far apart before the countdown. */
-const DUEL_GAP = 300;
-
-/** Duel countdown length (ms); no moving or attacking until it ends. */
-const DUEL_COUNTDOWN = 3000;
+/** Gold for each player on the winning side of an arena match. */
+const ARENA_WIN_GOLD = 25;
 
 /** Monsters won't move closer than this to each other. */
 const MONSTER_SPACING = 28;
@@ -145,7 +145,7 @@ const MONSTER_SYNC_TICK = 100;
  *   attackCooldown, facing,
  *   skillCooldowns: { skillId: timestamp },
  *   quest: { id, progress } | null, completedQuests: string[],
- *   duelTarget: socketId | null, duelAccepted: bool }
+ *   matchId: arena match id | null }
  */
 const players = new Map();
 
@@ -357,7 +357,7 @@ function buildGameState(socketId) {
         self:       selfPlayer(player),
         players:    roomPlayers,
         monsters:   roomMonsterList,
-        room:       ROOMS[roomId],
+        room:       roomDef(roomId),
         roomNames:  Object.fromEntries(Object.values(ROOMS).map(r => [r.id, r.name])),
         items:      ITEMS,
         quests:     QUESTS,
@@ -373,17 +373,10 @@ function buildGameState(socketId) {
 function movePlayerToRoom(socket, player, roomId, x, facing) {
     const prevRoom = player.room;
 
-    // Leaving the room forfeits any duel
-    if (isInDuel(player)) {
-        const opponent = players.get(player.duelTarget);
-        if (opponent) endDuel(opponent, player, 'forfeit');
-    }
-    clearPendingDuel(player);
-
     // Update position and socket.io room membership
     player.room   = roomId;
     player.x      = x;
-    player.y      = ROOMS[roomId].groundY;
+    player.y      = roomDef(roomId).groundY;
     player.facing = facing ?? player.facing;
     socket.leave(prevRoom);
     socket.join(roomId);
@@ -455,12 +448,6 @@ function awardPlayer(player, xpAmount, goldAmount) {
 function downPlayer(player) {
     if (player.downed) return;
 
-    // A monster kill during a duel forfeits it
-    if (isInDuel(player)) {
-        const opponent = players.get(player.duelTarget);
-        if (opponent) endDuel(opponent, player, 'forfeit');
-    }
-
     player.downed      = true;
     player.hp          = 0;
     player.downedUntil = Date.now() + DOWNED_MS;
@@ -503,52 +490,138 @@ function respawnInTown(player) {
     movePlayerToRoom(socket, player, town.id, town.spawnPoint.x, 'right');
 }
 
-// ─── Duels ─────────────────────────────────────────────────────────────────────
+// ─── Arena Matches ─────────────────────────────────────────────────────────────
 
-/** True if the player is in an accepted duel. */
-function isInDuel(player) {
-    return Boolean(player.duelTarget && player.duelAccepted);
+/** matchId → match (see server/match.js). Pending challenges live here too. */
+const matches = new Map();
+let nextMatchId = 1;
+
+/** Room definition for a room id; arena copies ('arena:<id>') use the arena template. */
+function roomDef(roomId) {
+    if (ROOMS[roomId]) return ROOMS[roomId];
+    if (typeof roomId === 'string' && roomId.startsWith('arena:')) return { ...ROOMS.arena, id: roomId };
+    return undefined;
 }
 
-/** True if a and b are dueling each other. */
-function areDueling(a, b) {
-    return isInDuel(a) && isInDuel(b) && a.duelTarget === b.id && b.duelTarget === a.id;
+function matchOf(player) {
+    return player?.matchId ? matches.get(player.matchId) ?? null : null;
 }
 
-/** Drop an unanswered outgoing duel request. */
-function clearPendingDuel(player) {
-    if (player.duelTarget && !player.duelAccepted) {
-        player.duelTarget = null;
+/** True during a match's countdown or fight. */
+function inMatch(player) {
+    const status = matchOf(player)?.status;
+    return status === MatchStatus.COUNTDOWN || status === MatchStatus.FIGHTING;
+}
+
+/** Same side: both outside any match, or teammates in the same match. */
+function sameSide(a, b) {
+    if (!inMatch(a) && !inMatch(b)) return true;
+    const match = matchOf(a);
+    return Boolean(match) && a.matchId === b.matchId && teamOf(match, a.id) === teamOf(match, b.id);
+}
+
+/** A player's side for a challenge: their party, or just them. */
+function teamFor(player) {
+    return partyBook.partyOf(player.id)?.members ?? [player.id];
+}
+
+/** Names for a side; players who already left keep the name saved on the match. */
+function teamNames(ids, match) {
+    return ids.map(id => players.get(id)?.name ?? match?.names?.[id] ?? 'Someone');
+}
+
+/** Close an unanswered challenge (declined, expired, or someone left). */
+function settleChallenge(match, type, why) {
+    if (match.status !== MatchStatus.PENDING) return;
+    matches.set(match.id, matchTransition(match, { type }));
+    matches.delete(match.id);
+    match.teams.flat().forEach(id => {
+        const p = players.get(id);
+        if (p?.matchId === match.id) p.matchId = null;
+    });
+    socketOf(match.teams[0][0])?.emit('match:declined', { message: why });
+}
+
+/** Accepted: save where everyone stood, heal them, and move both sides into a fresh arena. */
+function startMatch(match) {
+    const next = matchTransition(match, { type: 'accept', now: Date.now() });
+    if (next === match) return;
+    matches.set(match.id, next);
+    next.origins = {};
+    const arenaId = `arena:${next.id}`;
+    const spots = arenaSpawns(next, ROOMS.arena.width);
+
+    for (const id of next.teams.flat()) {
+        const p = players.get(id);
+        const socket = socketOf(id);
+        if (!p || !socket) continue;
+        next.origins[id] = { room: p.room, x: p.x, facing: p.facing };
+        Object.assign(p, { matchId: next.id, hp: p.maxHp, mp: p.maxMp, downed: false, downedUntil: 0, stunnedUntil: 0 });
+        clearTimeout(p.downedTimer);
+        movePlayerToRoom(socket, p, arenaId, spots[id].x, spots[id].facing);
     }
+
+    io.to(arenaId).emit('match:started', {
+        matchId: next.id,
+        teams: next.teams.map(team => team.map(id => ({ id, name: players.get(id)?.name ?? 'Someone' }))),
+        countdown: next.startsAt - Date.now(),
+    });
+    setTimeout(() => {
+        const current = matches.get(next.id);
+        if (!current) return;
+        const fighting = matchTransition(current, { type: 'start' });
+        if (fighting === current) return;
+        matches.set(next.id, fighting);
+        checkMatchOver(fighting, 'forfeit');
+    }, next.startsAt - Date.now());
+    console.log(`[ARENA] ${teamNames(next.teams[0]).join(' & ')} vs ${teamNames(next.teams[1]).join(' & ')}`);
 }
 
-/**
- * Finish a duel. The loser is revived in place at 50% HP.
- * @param {object} winner
- * @param {object} loser
- * @param {'defeat'|'forfeit'} reason
- */
-function endDuel(winner, loser, reason) {
-    // Reset duel state on both players
-    winner.duelTarget = null; winner.duelAccepted = false;
-    loser.duelTarget  = null; loser.duelAccepted  = false;
+/** End the match if one side is all down or gone. */
+function checkMatchOver(match, reason) {
+    if (match.status !== MatchStatus.COUNTDOWN && match.status !== MatchStatus.FIGHTING) return;
+    const winner = winnerIfOver(match, id => {
+        const p = players.get(id);
+        return !p || p.matchId !== match.id || p.downed;
+    });
+    if (winner !== null) endMatch(match, winner, reason);
+}
 
-    // Revive the loser in place after a defeat
-    if (reason === 'defeat') {
-        loser.hp = Math.max(1, Math.floor(loser.maxHp * 0.5));
-        broadcastHp(loser);
-    }
-
-    // Both rooms hear about it (they differ on a forfeit by room change)
-    const payload = {
-        winnerId: winner.id, winnerName: winner.name,
-        loserId:  loser.id,  loserName:  loser.name,
+/** Pay the winners, heal everyone and send each player back to where they stood. */
+function endMatch(match, winner, reason) {
+    const ended = matchTransition(match, { type: 'win', team: winner, reason });
+    matches.delete(match.id);
+    const result = {
+        winners: teamNames(ended.teams[winner], ended),
+        losers:  teamNames(ended.teams[1 - winner], ended),
         reason,
     };
-    io.to(winner.room).emit('duel:ended', payload);
-    if (loser.room !== winner.room) io.to(loser.room).emit('duel:ended', payload);
 
-    console.log(`[DUEL] ${winner.name} beat ${loser.name} (${reason})`);
+    ended.teams.forEach((team, t) => team.forEach(id => {
+        const p = players.get(id);
+        const socket = socketOf(id);
+        if (!p || p.matchId !== match.id) return;
+        Object.assign(p, { matchId: null, downed: false, downedUntil: 0, hp: p.maxHp, mp: p.maxMp });
+        const won = t === winner;
+        if (won) awardPlayer(p, 0, ARENA_WIN_GOLD);
+        socket?.emit('match:ended', { ...result, won, gold: won ? ARENA_WIN_GOLD : 0 });
+        const back = match.origins?.[id] ?? { room: 'etheryn-town', x: ROOMS['etheryn-town'].spawnPoint.x, facing: 'right' };
+        if (socket) movePlayerToRoom(socket, p, back.room, back.x, back.facing);
+    }));
+    console.log(`[ARENA] ${result.winners.join(' & ')} beat ${result.losers.join(' & ')} (${reason})`);
+}
+
+/** An arena hit dropped a player to 0 HP: they're out until a teammate revives them. */
+function knockOut(player) {
+    if (player.downed) return;
+    player.downed = true;
+    player.hp = 0;
+    player.downedUntil = 0;
+    io.to(player.room).emit('player:downed', {
+        playerId: player.id, name: player.name, until: 0, arena: true,
+    });
+    const match = matchOf(player);
+    if (match) checkMatchOver(match, 'defeat');
 }
 
 // ─── Combat Resolution ─────────────────────────────────────────────────────────
@@ -643,7 +716,7 @@ function bossDefeated(boss) {
 }
 
 /**
- * Apply a hit to a player (duel opponent or monster victim).
+ * Apply a hit to a player (arena enemy or monster victim).
  * Divine Immunity blocks everything.
  * @returns {number} damage actually dealt
  */
@@ -666,16 +739,16 @@ function hitPlayer(attacker, target, result, attackerType = 'player') {
         targetMaxHp:  target.maxHp,
     });
 
-    // 0 HP: duels end in a defeat, monsters down the player
+    // 0 HP: an arena hit knocks the player out of the match, a monster downs them
     if (target.hp <= 0) {
-        if (attackerType === 'player') endDuel(attacker, target, 'defeat');
+        if (attackerType === 'player') knockOut(target);
         else                           downPlayer(target);
     }
     return damage;
 }
 
 /**
- * Resolve a target id into a monster or a duel opponent, with a range check.
+ * Resolve a target id into a monster or an arena enemy, with a range check.
  * @returns {{ kind:'monster'|'player', entity:object } | { error:string }}
  */
 function resolveEnemy(attacker, targetId, targetType, range) {
@@ -689,16 +762,20 @@ function resolveEnemy(attacker, targetId, targetType, range) {
         return { kind: 'monster', entity: monster };
     }
 
-    // Player target (duel only)
+    // Player target (arena enemies only)
     const target = players.get(targetId);
     if (!isActive(target) || target.room !== attacker.room) {
         return { error: 'Invalid target.' };
     }
-    if (!areDueling(attacker, target)) {
-        return { error: 'You must be in a duel to attack players.' };
+    const match = matchOf(attacker);
+    if (match?.status === MatchStatus.COUNTDOWN) {
+        return { error: 'Wait for the countdown!' };
     }
-    if (Date.now() < (attacker.duelStartsAt ?? 0)) {
-        return { error: 'Wait for the duel countdown!' };
+    if (match && teamOf(match, attacker.id) === teamOf(match, target.id)) {
+        return { error: "That's your teammate." };
+    }
+    if (!areEnemies(match, attacker.id, target.id)) {
+        return { error: 'You can only attack players in an arena match.' };
     }
     if (xDistance(attacker, target) > range + RANGE_SLACK) {
         return { error: 'Target is out of range.' };
@@ -715,33 +792,35 @@ function resolveAlly(caster, targetId, range, wantDowned) {
     if (!target || target.room !== caster.room) return { error: 'That ally is not here.' };
     if (wantDowned && !target.downed)           return { error: `${target.name} is not downed.` };
     if (!wantDowned && target.downed)           return { error: `${target.name} needs a Revive, not a heal.` };
-    if (target.id !== caster.id && isInDuel(target) && target.duelTarget !== caster.id) {
-        return { error: `${target.name} is in a duel.` };
+    if (target.id !== caster.id && !sameSide(caster, target)) {
+        return { error: `${target.name} is not on your side.` };
     }
     if (xDistance(caster, target) > range + RANGE_SLACK) return { error: 'Ally is out of range.' };
     return { entity: target };
 }
 
-/** Every enemy (living monsters + duel opponent) within `radius` of x. */
+/** Every enemy (living monsters + arena enemies) within `radius` of x. */
 function enemiesAround(caster, x, radius) {
     const list = [];
     for (const m of monsters.get(caster.room)?.values() ?? []) {
         if (!m.isDead && Math.abs(m.x - x) <= radius + m.width / 2) list.push({ kind: 'monster', entity: m });
     }
-    const opp = isInDuel(caster) ? players.get(caster.duelTarget) : null;
-    if (isActive(opp) && areDueling(caster, opp) && Math.abs(opp.x - x) <= radius) {
-        list.push({ kind: 'player', entity: opp });
+    const match = matchOf(caster);
+    for (const p of players.values()) {
+        if (p.room === caster.room && isActive(p) && areEnemies(match, caster.id, p.id) && Math.abs(p.x - x) <= radius) {
+            list.push({ kind: 'player', entity: p });
+        }
     }
     return list;
 }
 
-/** Allies (active players not dueling someone else) within `radius` of the caster. */
+/** Allies (active players on the caster's side) within `radius` of the caster. */
 function alliesAround(caster, radius) {
     // In a party, area heals and buffs land on the party only
     const inParty = Boolean(partyBook.partyOf(caster.id));
     return [...players.values()].filter(p =>
         p.room === caster.room && isActive(p) && xDistance(caster, p) <= radius &&
-        (p.id === caster.id || !isInDuel(p) || p.duelTarget === caster.id) &&
+        (p.id === caster.id || sameSide(caster, p)) &&
         (!inParty || p.id === caster.id || partyBook.sameParty(caster.id, p.id)));
 }
 
@@ -1077,7 +1156,7 @@ setInterval(() => {
         }
 
         // HP regen in town / market only (public, shows on HP bars)
-        if (ROOMS[player.room]?.isSafe && player.hp < player.maxHp && !isInDuel(player)) {
+        if (roomDef(player.room)?.isSafe && player.hp < player.maxHp && !inMatch(player)) {
             player.hp = Math.min(player.maxHp, player.hp + Math.ceil(player.maxHp * 0.05));
             broadcastHp(player);
         }
@@ -1189,8 +1268,7 @@ io.on('connection', (socket) => {
             skillCooldowns:  {},
             quest:           null,
             completedQuests: [],
-            duelTarget:      null,
-            duelAccepted:    false,
+            matchId:         null,
         };
 
         if (saved) restoreHero(player, saved);
@@ -1211,12 +1289,12 @@ io.on('connection', (socket) => {
     socket.on('player:move', ({ x, facing } = {}) => {
         const player = players.get(socket.id);
         if (!isActive(player) || isStunned(player)) return;   // downed / stunned can't move
-        if (Date.now() < (player.duelStartsAt ?? 0)) return;   // frozen during the duel countdown
-        const roomDef = ROOMS[player.room];
+        if (matchOf(player)?.status === MatchStatus.COUNTDOWN) return;   // frozen during the match countdown
+        const room = roomDef(player.room);
 
         // Clamp to the room; y is always the ground line
-        player.x      = clamp(x, 0, roomDef.width);
-        player.y      = roomDef.groundY;
+        player.x      = clamp(x, 0, room.width);
+        player.y      = room.groundY;
         player.facing = ['left', 'right'].includes(facing) ? facing : player.facing;
 
         socket.to(player.room).emit('player:moved', {
@@ -1260,7 +1338,7 @@ io.on('connection', (socket) => {
     // ── player:respawn (give up while downed) ────────────────────────────────────
     socket.on('player:respawn', () => {
         const player = players.get(socket.id);
-        if (player?.downed) respawnInTown(player);
+        if (player?.downed && !inMatch(player)) respawnInTown(player);
     });
 
     // ── room:change (path exit or portal) ─────────────────────────────────────────
@@ -1269,7 +1347,7 @@ io.on('connection', (socket) => {
         if (!player) return;
         if (!isActive(player)) { socket.emit('error:room', { message: 'You are downed.' }); return; }
         if (isStunned(player)) { socket.emit('error:room', { message: 'You are stunned!' }); return; }
-        const current = ROOMS[player.room];
+        const current = roomDef(player.room);
         const target  = ROOMS[room];
         if (!target || room === player.room) {
             socket.emit('error:room', { message: 'Unknown room.' });
@@ -1486,79 +1564,58 @@ io.on('connection', (socket) => {
         });
     });
 
-    // ── duel:request ─────────────────────────────────────────────────────────────
-    socket.on('duel:request', ({ targetId } = {}) => {
+    // ── match:challenge ──────────────────────────────────────────────────────────
+    socket.on('match:challenge', ({ targetId } = {}) => {
         const challenger = players.get(socket.id);
         const target     = players.get(targetId);
         if (!challenger || !target || targetId === socket.id) return;
-
-        // Same room, both able to fight, neither already dueling
         if (challenger.room !== target.room) {
-            socket.emit('error:duel', { message: 'Target is not in your area.' }); return;
-        }
-        if (!isActive(challenger) || !isActive(target)) {
-            socket.emit('error:duel', { message: 'Downed players cannot duel.' }); return;
-        }
-        if (isInDuel(challenger) || isInDuel(target)) {
-            socket.emit('error:duel', { message: 'One of you is already in a duel.' }); return;
+            socket.emit('error:match', { message: 'They are not in your area.' }); return;
         }
 
-        challenger.duelTarget   = targetId;
-        challenger.duelAccepted = false;
+        // Each side is the player's party (or just them); everyone must be free to fight
+        const sides = [teamFor(challenger), teamFor(target)];
+        const busy = sides.flat().map(id => players.get(id)).find(p => !isActive(p) || p.matchId);
+        if (busy) {
+            socket.emit('error:match', { message: `${busy.name} can't fight right now.` }); return;
+        }
+        const result = createMatch(String(nextMatchId++), sides[0], sides[1], Date.now());
+        if (result.error) { socket.emit('error:match', { message: result.error }); return; }
 
-        socketOf(targetId)?.emit('duel:request', {
-            challengerId: socket.id, challengerName: challenger.name,
+        const match = result.match;
+        match.names = Object.fromEntries(match.teams.flat().map(id => [id, players.get(id).name]));
+        matches.set(match.id, match);
+        match.teams.flat().forEach(id => { players.get(id).matchId = match.id; });
+        const size = `${match.teams[0].length}v${match.teams[1].length}`;
+        socketOf(targetId)?.emit('match:challenged', {
+            matchId: match.id, size, fromNames: teamNames(match.teams[0]), yourTeam: teamNames(match.teams[1]),
         });
-        socket.emit('duel:sent', { targetName: target.name });
+        socket.emit('match:sent', { size, targetName: target.name });
+        setTimeout(() => {
+            const current = matches.get(match.id);
+            if (current) settleChallenge(current, 'expire', `${target.name} didn't answer the challenge.`);
+        }, CHALLENGE_MS);
     });
 
-    // ── duel:accept ──────────────────────────────────────────────────────────────
-    socket.on('duel:accept', ({ challengerId } = {}) => {
-        const accepter   = players.get(socket.id);
-        const challenger = players.get(challengerId);
-        if (!accepter || !challenger) return;
-
-        // Must be a pending request aimed at us, still in the same room
-        if (challenger.duelTarget !== socket.id || challenger.duelAccepted) {
-            socket.emit('error:duel', { message: 'That duel request has expired.' }); return;
+    // ── match:accept / match:decline ────────────────────────────────────────────
+    socket.on('match:accept', ({ matchId } = {}) => {
+        const match = matches.get(matchId);
+        if (!match || match.status !== MatchStatus.PENDING || match.teams[1][0] !== socket.id) {
+            socket.emit('error:match', { message: 'That challenge is gone.' }); return;
         }
-        if (challenger.room !== accepter.room || isInDuel(accepter) || !isActive(accepter) || !isActive(challenger)) {
-            socket.emit('error:duel', { message: 'The duel can no longer start.' }); return;
+        const gone = match.teams.flat().find(id => !isActive(players.get(id)));
+        if (gone) {
+            settleChallenge(match, 'decline', 'Someone can no longer fight.');
+            socket.emit('error:match', { message: 'Someone can no longer fight.' }); return;
         }
-
-        accepter.duelTarget     = challengerId;
-        accepter.duelAccepted   = true;
-        challenger.duelAccepted = true;
-
-        // Place both DUEL_GAP apart around their midpoint, facing each other
-        const room  = ROOMS[accepter.room];
-        const half  = DUEL_GAP / 2;
-        const mid   = clamp((challenger.x + accepter.x) / 2, half + 20, room.width - half - 20);
-        const [left, right] = challenger.x <= accepter.x ? [challenger, accepter] : [accepter, challenger];
-        left.x  = mid - half; left.facing  = 'right';
-        right.x = mid + half; right.facing = 'left';
-
-        // Countdown lock on both
-        const startsAt = Date.now() + DUEL_COUNTDOWN;
-        challenger.duelStartsAt = startsAt;
-        accepter.duelStartsAt   = startsAt;
-
-        io.to(accepter.room).emit('duel:started', {
-            player1Id: challengerId, player1Name: challenger.name, player1X: challenger.x, player1Facing: challenger.facing,
-            player2Id: socket.id,    player2Name: accepter.name,   player2X: accepter.x,   player2Facing: accepter.facing,
-            startsAt, countdown: DUEL_COUNTDOWN,
-        });
-        console.log(`[DUEL] ${challenger.name} vs ${accepter.name}`);
+        startMatch(match);
     });
 
-    // ── duel:decline ─────────────────────────────────────────────────────────────
-    socket.on('duel:decline', ({ challengerId } = {}) => {
-        const decliner   = players.get(socket.id);
-        const challenger = players.get(challengerId);
-        if (!decliner || !challenger || challenger.duelTarget !== socket.id) return;
-
-        clearPendingDuel(challenger);
-        socketOf(challengerId)?.emit('duel:declined', { byName: decliner.name });
+    socket.on('match:decline', ({ matchId } = {}) => {
+        const match = matches.get(matchId);
+        const player = players.get(socket.id);
+        if (!match || !player || match.teams[1][0] !== socket.id) return;
+        settleChallenge(match, 'decline', `${player.name} declined your challenge.`);
     });
 
     // ── quest:accept ─────────────────────────────────────────────────────────────
@@ -1624,7 +1681,7 @@ io.on('connection', (socket) => {
 
         // Must be next to a shopkeeper who sells this item type
         const item = ITEMS[itemId];
-        const npc  = ROOMS[player.room].npcs.find(n => n.id === npcId);
+        const npc  = roomDef(player.room).npcs.find(n => n.id === npcId);
         if (!item || item.shop === false) { socket.emit('error:shop', { message: 'Item not found.' }); return; }
         if (!npc || npc.shop !== item.type) { socket.emit('error:shop', { message: 'This merchant does not sell that.' }); return; }
         if (xDistance(player, npc) > NPC_RANGE) { socket.emit('error:shop', { message: 'Walk closer to the merchant.' }); return; }
@@ -1782,16 +1839,21 @@ io.on('connection', (socket) => {
         if (!player) return;
         dropFromParty(socket.id);
 
-        // Disconnecting forfeits an active duel and cancels a downed timer
-        if (isInDuel(player)) {
-            const opponent = players.get(player.duelTarget);
-            if (opponent) endDuel(opponent, player, 'forfeit');
-        }
+        // Cancel a downed timer; leaving an arena match may hand the other side the win
         clearTimeout(player.downedTimer);
+        const match = matchOf(player);
+        if (player.room.startsWith('arena:')) {
+            Object.assign(player, { downed: false, hp: player.maxHp, mp: player.maxMp });
+        }
         saveHero(player);
 
         io.to(player.room).emit('player:left', { playerId: socket.id });
         console.log(`[DISCONNECT] ${player.name} left ${player.room}`);
         players.delete(socket.id);
+        if (match?.status === MatchStatus.PENDING) {
+            settleChallenge(match, 'decline', `${player.name} left.`);
+        } else if (match) {
+            checkMatchOver(match, 'forfeit');
+        }
     });
 });

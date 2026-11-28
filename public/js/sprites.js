@@ -40,6 +40,10 @@ const SHEETS = {
     'arcane-bolt': { src: 'projectiles/arcane-bolt-sheet.png', w: 9, h: 9, frames: ['frame-1', 'frame-2'] },
     spear:         { src: 'projectiles/spear-sheet.png', w: 24, h: 5, frames: ['spear'] },
     // world: sky, parallax layers, ground tiles and props
+    'arena-banner': { src: 'world/arena-banner-sheet.png', w: 14, h: 56, frames: ['frame-1', 'frame-2'] },
+    'far-arena': { src: 'world/far-arena-sheet.png', w: 96, h: 32, frames: ['far'] },
+    'ground-arena': { src: 'world/ground-arena-sheet.png', w: 16, h: 16, frames: ['ground'] },
+    'sky-arena': { src: 'world/sky-arena-sheet.png', w: 64, h: 48, frames: ['sky'] },
     'dead-tree-deep': { src: 'world/dead-tree-deep-sheet.png', w: 42, h: 52, frames: ['tree'] },
     'dead-tree-forest': { src: 'world/dead-tree-forest-sheet.png', w: 42, h: 52, frames: ['tree'] },
     'eyes': { src: 'world/eyes-sheet.png', w: 8, h: 2, frames: ['open', 'shut'] },

@@ -47,11 +47,11 @@
  *   quest:completed   { questId, reward, item, completedQuests }
  *   shop:bought       { item, gold, inventory, equipment, stats }
  *   inventory:updated { inventory, equipment, stats }
- *   duel:request      { challengerId, challengerName }
- *   duel:sent         { targetName }
- *   duel:declined     { byName }
- *   duel:started      { player1Id, player1Name, player2Id, player2Name }
- *   duel:ended        { winnerId, winnerName, loserId, loserName, reason }
+ *   match:challenged  { matchId, size, fromNames, yourTeam }
+ *   match:sent        { size, targetName }
+ *   match:declined    { message }
+ *   match:started     { matchId, teams: [[{id,name}], [{id,name}]], countdown }
+ *   match:ended       { winners, losers, reason, won, gold }
  *   error:*           { message }
  */
 const SERVER_EVENTS = [
@@ -66,9 +66,9 @@ const SERVER_EVENTS = [
     'chat:message',
     'quest:accepted', 'quest:progress', 'quest:completed',
     'shop:bought', 'inventory:updated',
-    'duel:request', 'duel:sent', 'duel:declined', 'duel:started', 'duel:ended',
+    'match:challenged', 'match:sent', 'match:declined', 'match:started', 'match:ended',
     'error:room', 'error:combat', 'error:skill', 'error:quest', 'error:shop',
-    'error:inventory', 'error:duel', 'error:inspect', 'error:join',
+    'error:inventory', 'error:match', 'error:inspect', 'error:join',
     'party:updated', 'party:invited', 'party:inviteSent', 'party:declined', 'error:party',
     'voice:peers', 'voice:joined', 'voice:left', 'voice:signal',
 ];
@@ -246,7 +246,7 @@ class NetworkManager {
         this.emit('room:change', { room });
     }
 
-    /** Basic attack on a monster or duel opponent. */
+    /** Basic attack on a monster or arena enemy. */
     attackTarget(targetId, targetType) {
         this.emit('combat:attack', { targetId, targetType });
     }
@@ -291,19 +291,17 @@ class NetworkManager {
         this.emit('player:inspect', { targetId });
     }
 
-    /** Challenge another player to a duel. */
-    requestDuel(targetId) {
-        this.emit('duel:request', { targetId });
+    /** Challenge a player (and their party) to an arena match; your party is your side. */
+    challenge(targetId) {
+        this.emit('match:challenge', { targetId });
     }
 
-    /** Accept an incoming duel challenge. */
-    acceptDuel(challengerId) {
-        this.emit('duel:accept', { challengerId });
+    acceptMatch(matchId) {
+        this.emit('match:accept', { matchId });
     }
 
-    /** Decline an incoming duel challenge. */
-    declineDuel(challengerId) {
-        this.emit('duel:decline', { challengerId });
+    declineMatch(matchId) {
+        this.emit('match:decline', { matchId });
     }
 
     /** Party: invite, answer an invite, leave, or (leader) remove a member. */
