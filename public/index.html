@@ -56,7 +56,7 @@
         /* ============================================================
               LORE / INTRO SCREEN
         ============================================================ */
-        #lore-screen, #login-screen {
+        #story-screen, #login-screen {
             flex-direction: column;
             align-items: center;
             justify-content: center;
@@ -69,7 +69,7 @@
         }
 
         /* Animated particle stars */
-        #lore-screen::before {
+        #story-screen::before, #login-screen::before {
             content: '';
             position: absolute;
             inset: 0;
@@ -93,23 +93,7 @@
             100% { opacity: 1.0; transform: scale(1.02); }
         }
 
-        /* Ornamental top/bottom border lines */
-        .lore-ornament {
-            width: 600px;
-            max-width: 90vw;
-            text-align: center;
-            color: var(--gold-dark);
-            font-size: 1.4rem;
-            letter-spacing: 0.4em;
-            opacity: 0.7;
-            position: relative;
-            z-index: 1;
-        }
-        .lore-ornament::before, .lore-ornament::after {
-            content: '——————⋆——————';
-        }
-
-        #lore-title, .login-title {
+        #story-screen .book-title, .login-title {
             font-family: 'Cinzel Decorative', serif;
             font-size: clamp(2rem, 6vw, 4.5rem);
             font-weight: 900;
@@ -131,63 +115,73 @@
             to   { text-shadow: 0 0 40px rgba(201,168,76,1),   0 0 100px rgba(201,168,76,0.6), 0 2px 4px #000; }
         }
 
-        #lore-subtitle {
-            font-family: 'Cinzel', serif;
-            font-size: clamp(0.7rem, 1.8vw, 1.1rem);
-            color: var(--crimson-bright);
-            letter-spacing: 0.35em;
-            text-transform: uppercase;
-            margin-bottom: 1.5rem;
-            position: relative;
-            z-index: 1;
-        }
-
-        #lore-text-box {
-            width: 680px;
-            max-width: 90vw;
-            max-height: 45vh;
-            overflow-y: auto;
-            background: rgba(5,3,15,0.7);
+        #story-screen { gap: 1rem; padding: 1rem; }
+        .book {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            width: min(60rem, 100%);
+            background: rgba(5,3,15,0.85);
             border: 1px solid var(--gold-dark);
-            border-radius: 4px;
-            padding: 1.5rem 2rem;
-            margin: 0.5rem 0 1.5rem;
+            border-radius: 6px;
+            box-shadow: 0 1px 0 rgba(240,208,128,0.15) inset, 0 12px 32px rgba(0,0,0,0.6), 0 2px 6px rgba(0,0,0,0.5);
             position: relative;
             z-index: 1;
-            scrollbar-width: thin;
-            scrollbar-color: var(--gold-dark) transparent;
         }
-
-        #lore-text-box p {
+        .book-art {
+            display: flex; align-items: center; justify-content: center;
+            padding: 1.25rem;
+            border-right: 1px solid var(--gold-dark);
+        }
+        .book-art img {
+            width: 100%;
+            height: auto;
+            aspect-ratio: 64 / 40;
+            image-rendering: pixelated;
+            border: 1px solid var(--panel-border);
+            border-radius: 2px;
+        }
+        .book-text { padding: 1.5rem 1.75rem; display: flex; flex-direction: column; gap: 0.9rem; }
+        .book-text h2 {
+            font-family: 'Cinzel Decorative', serif;
+            font-size: clamp(1.1rem, 2.4vw, 1.6rem);
+            color: var(--gold-light);
+            text-wrap: balance;
+            outline: none;
+        }
+        .book-text p {
             font-family: 'Uncial Antiqua', cursive;
-            font-size: clamp(0.75rem, 1.4vw, 0.95rem);
+            font-size: clamp(0.85rem, 1.5vw, 1rem);
+            line-height: 1.9;
             color: var(--text-light);
-            line-height: 2;
-            text-align: justify;
-            margin-bottom: 1rem;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+            text-wrap: pretty;
         }
-
-        #lore-continue {
-            font-family: 'Cinzel', serif;
-            font-size: clamp(0.7rem, 1.5vw, 0.9rem);
-            color: var(--gold);
-            letter-spacing: 0.25em;
-            text-transform: uppercase;
-            animation: blink 1.6s ease-in-out infinite;
-            cursor: pointer;
-            position: relative;
-            z-index: 1;
-            background: none;
-            border: none;
-            padding: 0.5rem 1rem;
+        #story-text { display: flex; flex-direction: column; gap: 0.75rem; }
+        .book.turning .book-art img, .book.turning .book-text { animation: pageIn 220ms ease-out; }
+        @keyframes pageIn { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) {
+            .book.turning .book-art img, .book.turning .book-text { animation: none; }
+            #story-screen::before, #login-screen::before, .login-title, #story-screen .book-title { animation: none; }
         }
-
-        @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50%       { opacity: 0.3; }
+        .book-nav {
+            display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+            width: min(60rem, 100%);
+            position: relative; z-index: 1;
         }
-
+        .book-nav button {
+            min-width: 7rem; min-height: 44px; padding: 0 1rem;
+            font-family: 'Cinzel', serif; font-size: 0.9rem; font-weight: 700;
+            color: var(--gold-light); background: transparent;
+            border: 1px solid var(--gold); border-radius: 4px; cursor: pointer;
+        }
+        .book-nav button.primary { color: var(--void); background: var(--gold-light); }
+        .book-nav button:hover:not(:disabled) { background: var(--gold); color: var(--void); }
+        .book-nav button:disabled { opacity: 0.35; cursor: default; }
+        .book-nav button:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
+        #story-count { color: var(--text-light); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+        @media (max-width: 700px) {
+            .book { grid-template-columns: 1fr; }
+            .book-art { border-right: none; border-bottom: 1px solid var(--gold-dark); }
+        }
         /* ============================================================
               LOGIN SCREEN
         ============================================================ */
@@ -210,19 +204,20 @@
         }
         .login-btn.secondary { color: var(--gold-light); background: transparent; }
         .login-btn:hover { background: var(--gold); color: var(--void); }
-        .login-btn:focus-visible, #signout-btn:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
+        .login-btn:focus-visible, #signout-btn:focus-visible, #story-btn:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
         .login-btn[hidden] { display: none; }
         .login-btn svg { width: 20px; height: 20px; flex: none; }
         #login-status { min-height: 1.5em; color: var(--text-light); font-size: 0.85rem; text-align: center; max-width: 28rem; }
         #login-status.error { color: #ff8a80; }
-        #signout-btn {
+        #signout-btn, #story-btn {
             position: absolute; bottom: 0.5rem; right: 0.5rem; z-index: 5;
             min-height: 32px; padding: 0 0.75rem;
             font-family: 'Cinzel', serif; font-size: 0.75rem;
             color: var(--text-light); background: var(--panel-bg);
             border: 1px solid var(--panel-border); border-radius: 4px; cursor: pointer;
         }
-        #signout-btn:hover { border-color: var(--gold); }
+        #signout-btn:hover, #story-btn:hover { border-color: var(--gold); }
+        #story-btn { right: 6.5rem; }
 
         /* ============================================================
               CHARACTER CREATION SCREEN
@@ -1424,40 +1419,23 @@
     </main>
 
     <!-- ====================================================
-              SCREEN 1: LORE / INTRO
+              SCREEN 1: STORYBOOK
     ==================================================== -->
-    <div id="lore-screen" class="screen">
-        <div class="lore-ornament"></div>
-        <div id="lore-title">Realms of Etheryn</div>
-        <div id="lore-subtitle">⚔ &nbsp; An Age of Shadow Awaits &nbsp; ⚔</div>
-        <div id="lore-text-box">
-            <p>
-                In the age before memory, the realm of Etheryn flourished under the light of the
-                Celestial Accord — a pact forged between mortals, spirits, and the ancient dragons.
-                Peace reigned for a thousand years.
-            </p>
-            <p>But the shadow came without warning.</p>
-            <p>
-                Sephiron, once a revered paladin of the Order of Dawn, was corrupted by the Voidstone
-                buried beneath the Doomwood Forest. Its whispers reached the goblin tribes of the wood
-                first. Now a bloated <em>Goblin King</em> rules them from the Deeper Forest, and his
-                raiders creep closer to the last free town every night.
-            </p>
-            <p>
-                The Celestial Accord is broken. The dragons have withdrawn. The Order of Dawn is ash.
-            </p>
-            <p>You are what remains.</p>
-            <p>
-                A hero answers the call not because they are unafraid, but because someone must.
-                Your legend begins in <em>Etheryn Town</em>, where Captain Seraphel gathers the
-                willing, and the merchants of the Market arm them for the dark woods beyond.
-            </p>
-            <p>
-                Will you break the goblin horde, or will Sephiron's shadow swallow the last light?
-            </p>
-        </div>
-        <button id="lore-continue" onclick="showCharScreen()">▶ &nbsp; Click to Begin Your Legend &nbsp; ◀</button>
-    </div>
+    <main id="story-screen" class="screen" aria-labelledby="story-heading">
+        <p class="book-title" aria-hidden="true">Realms of Etheryn</p>
+        <article class="book" id="story-book">
+            <div class="book-art"><img id="story-art" src="/sprites/story/accord.png" alt="" width="64" height="40"></div>
+            <div class="book-text">
+                <h2 id="story-heading" tabindex="-1"></h2>
+                <div id="story-text"></div>
+            </div>
+        </article>
+        <nav class="book-nav" aria-label="Story pages">
+            <button id="story-back" type="button">Back</button>
+            <span id="story-count" aria-live="polite"></span>
+            <button id="story-next" type="button" class="primary">Next</button>
+        </nav>
+    </main>
 
     <!-- ====================================================
               SCREEN 2: CHARACTER CREATION
@@ -1507,6 +1485,7 @@
     <div id="game-screen" class="screen">
 
         <button id="signout-btn" type="button" onclick="signOut()">Sign out</button>
+        <button id="story-btn" type="button" onclick="openStory('reread')">Story</button>
 
         <!-- TOP HUD -->
         <div id="hud-top">
@@ -1716,6 +1695,7 @@
               GAME SCRIPTS (order matters)
     ==================================================== -->
     <script src="/js/auth.js"></script>
+    <script src="/js/story.js"></script>
     <script src="/js/audio.js"></script>
     <script src="/js/input.js"></script>
     <script src="/js/network.js"></script>
@@ -1772,11 +1752,14 @@
                     break;
                 case AuthStatus.SIGNED_IN: {
                     const { hero } = authState.me;
-                    if (hero) {
+                    const screen = firstScreen(authState.me);
+                    if (screen === 'game-screen') {
                         window.playerConfig = { name: hero.name, characterClass: hero.class };
                         showGameScreen();
+                    } else if (screen === 'story-screen') {
+                        openStory('first');
                     } else {
-                        showScreen(firstScreen(authState.me));
+                        showCharScreen();
                     }
                     break;
                 }
@@ -1808,6 +1791,83 @@
         }
 
         bootAuth();
+
+        /* -------------------------------------------------------
+           STORYBOOK: 'first' must reach the last page before hero
+           creation; 'reread' is opened from the HUD and returns to the game.
+        ------------------------------------------------------- */
+        const story = { mode: 'first', page: 0 };
+
+        function openStory(mode) {
+            story.mode = mode;
+            story.page = 0;
+            showScreen('story-screen');
+            renderStoryPage(false);
+        }
+
+        function renderStoryPage(animate) {
+            const page = STORY_PAGES[story.page];
+            const book = document.getElementById('story-book');
+            const art  = document.getElementById('story-art');
+            art.src = `/sprites/story/${page.art}.png`;
+            art.alt = page.alt;
+            document.getElementById('story-heading').textContent = page.title;
+            document.getElementById('story-text').replaceChildren(
+                ...page.text.map(t => Object.assign(document.createElement('p'), { textContent: t })));
+            document.getElementById('story-count').textContent = `Page ${story.page + 1} of ${STORY_PAGES.length}`;
+            document.getElementById('story-back').disabled = story.page === 0;
+            const next = document.getElementById('story-next');
+            next.disabled = false;
+            next.textContent = !isLastPage(story.page) ? 'Next'
+                : story.mode === 'first' ? 'Create your hero' : 'Back to the game';
+            if (animate) {
+                book.classList.remove('turning');
+                void book.offsetWidth;
+                book.classList.add('turning');
+                document.getElementById('story-heading').focus();
+            }
+        }
+
+        function turnStory(step) {
+            const next = turnPage(story.page, step);
+            if (next === story.page) return;
+            story.page = next;
+            renderStoryPage(true);
+        }
+
+        async function finishStory() {
+            if (story.mode === 'reread') {
+                showScreen('game-screen');
+                return;
+            }
+            const next = document.getElementById('story-next');
+            next.disabled = true;
+            next.textContent = 'Saving…';
+            try {
+                const res = await fetch('/api/story-seen', { method: 'POST', credentials: 'same-origin' });
+                if (!res.ok) throw new Error(String(res.status));
+                showCharScreen();
+            } catch {
+                next.disabled = false;
+                next.textContent = 'Create your hero';
+                document.getElementById('story-count').textContent = "Couldn't save your progress. Try again.";
+            }
+        }
+
+        document.getElementById('story-back').addEventListener('click', () => turnStory(-1));
+        document.getElementById('story-next').addEventListener('click', () => {
+            if (isLastPage(story.page)) finishStory(); else turnStory(1);
+        });
+        // Capture phase, so the arrow keys turn pages instead of walking the hero
+        window.addEventListener('keydown', e => {
+            if (!document.getElementById('story-screen').classList.contains('active')) return;
+            if (e.key === 'ArrowRight') turnStory(1);
+            else if (e.key === 'ArrowLeft') turnStory(-1);
+            else if (e.key === 'Escape' && story.mode === 'reread') showScreen('game-screen');
+            else return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }, true);
 
         function showGameScreen() {
             showScreen('game-screen');

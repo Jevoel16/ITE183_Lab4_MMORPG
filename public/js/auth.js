@@ -36,9 +36,10 @@ function authTransition(state, event) {
     return state;
 }
 
-/** The screen a signed-in player lands on. */
+/** The screen a signed-in player lands on: game, story (first visit) or hero creation. */
 function firstScreen(me) {
-    return me.hero ? 'game-screen' : 'lore-screen';
+    if (me.hero) return 'game-screen';
+    return me.storySeen ? 'char-screen' : 'story-screen';
 }
 
 async function checkSession(fetchFn = fetch, search = '') {

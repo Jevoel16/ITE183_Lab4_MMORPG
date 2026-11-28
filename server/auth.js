@@ -197,6 +197,13 @@ function createAuthRouter({ config, accounts, onLogout }) {
         });
     });
 
+    router.post('/api/story-seen', (req, res) => {
+        const user = sessionFromRequest(config.sessionSecret, req.headers.cookie);
+        if (!user) return res.status(401).json({ error: 'not signed in' });
+        accounts.setStorySeen(user.key);
+        res.json({ ok: true });
+    });
+
     router.post('/logout', (req, res) => {
         if (req.headers.origin !== config.baseUrl) return res.status(403).json({ error: 'wrong origin' });
         const user = sessionFromRequest(config.sessionSecret, req.headers.cookie);

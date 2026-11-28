@@ -115,9 +115,10 @@ test('authTransition: rejected transitions keep the state', () => {
     assert.equal(authTransition(signedOut, { type: 'retry' }), signedOut);
 });
 
-test('firstScreen sends new players to the story and returning ones to the game', () => {
-    assert.equal(firstScreen({ hero: null }), 'lore-screen');
-    assert.equal(firstScreen({ hero: { name: 'Kael' } }), 'game-screen');
+test('firstScreen: story on a first visit, then hero creation, then the game', () => {
+    assert.equal(firstScreen({ hero: null, storySeen: false }), 'story-screen');
+    assert.equal(firstScreen({ hero: null, storySeen: true }), 'char-screen');
+    assert.equal(firstScreen({ hero: { name: 'Kael' }, storySeen: true }), 'game-screen');
 });
 
 test('checkSession maps 401 plus a sign-in reason to a notice', async () => {

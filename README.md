@@ -39,7 +39,7 @@ The flow is the same as the Lab 3 Jmeet server, ported to Express (`server/auth.
 1. The page asks `GET /api/me`. Without a valid session it gets 401 and shows the login screen with a button for each provider in `.env`.
 2. **Continue with Google / GitHub** goes to `/login/google` or `/login/github`, which stores a one-use `state` (10 minutes) and redirects to the provider.
 3. The provider sends the player back to `/google-callback` or `/github-callback`. The server checks the `state`, swaps the `code` for a token, reads the profile and signs an `etheryn_session` cookie (`HttpOnly; SameSite=Lax`, plus `Secure` on https, one hour).
-4. A new account goes to the story and hero creation. A returning one goes straight into the game with its saved hero.
+4. A new account reads the storybook, then makes a hero. A returning one goes straight into the game with its saved hero.
 
 The client secret and the provider's token never reach the browser. Socket.IO connections without a valid cookie are refused. `POST /logout` only accepts requests whose `Origin` is `BASE_URL`, and it also closes that account's game socket. If sign-in fails, the provider sends the player back to `/?signin=<reason>` and the login screen explains it.
 
@@ -51,7 +51,13 @@ Heroes (name, class, colour, level, XP, gold, gear, inventory and quests) are sa
 | GET | `/login/google`, `/login/github` | 302 to the provider |
 | GET | `/google-callback`, `/github-callback` | Session cookie and 302 to `/`, or 302 to `/?signin=expired\|denied\|failed\|unavailable` |
 | GET | `/api/me` | `{ user, hero, storySeen }`, or 401 |
+| POST | `/api/story-seen` | Marks the storybook as read for this account, or 401 |
 | POST | `/logout` | 200, or 403 for a foreign `Origin` |
+
+## Storybook
+First-time players read an 8-page storybook before hero creation: the Celestial Accord, the Order of Dawn, the Voidstone, the Night of Ash, the Goblin King, the Silent Sky, Etheryn Town and "You Are What Remains". There is no skip on the first read. Finishing the last page calls `POST /api/story-seen`, so the account goes straight to hero creation (or the game) next time. The **Story** button in the game reopens the book, and Esc or the last page returns to the game.
+
+The page text lives in `public/js/story.js`. Each page has a 64x40 pixel illustration in `public/sprites/story/` (a spritegen `.toml` and its `.png`), shown at full width with `image-rendering: pixelated`. Arrow keys turn pages, and focus moves to the page title so screen readers read the new page.
 
 ## Gameplay
 **Classes** (max level 5). Each class has 4 skills on Q / W / E / R:
@@ -111,6 +117,7 @@ ITE183_Lab4_MMORPG/
     ├── index.html     Page, HUD markup and styles
     ├── js/
     │   ├── auth.js      Sign-in check and the first screen to show
+    │   ├── story.js     Storybook pages and page turning
     │   ├── game.js      Game loop, keyboard/mouse input, click-to-move, auto-attack
     │   ├── network.js   Socket.IO client wrapper (all emit/on in one place)
     │   ├── sprites.js   Loads the class sprite sheets and recolours them per player
@@ -119,6 +126,7 @@ ITE183_Lab4_MMORPG/
     │   ├── audio.js     Sound effects
     │   └── input.js     Alternative input manager (loaded but not initialised; game.js handles input)
     └── sprites/
+        ├── story/             storybook illustrations (.toml + .png)
         ├── <class>.toml       spritegen spec (the source to edit)
         └── <class>-sheet.png  rendered sheet the game loads
 ```
