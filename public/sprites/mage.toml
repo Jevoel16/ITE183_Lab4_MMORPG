@@ -5,7 +5,9 @@ fps = 6
 [palette]
 "." = "transparent"
 "k" = "#1a1c2c"
-"s" = "#e8c88a"
+"s" = "#00ffff"
+"h" = "#ffff00"
+"H" = "#b0b000"
 "m" = "#ff00ff"
 "n" = "#b000b0"
 "y" = "#c8c8ff"
@@ -26,8 +28,8 @@ rows = """
 ....kmmmmmmnk.kbk.
 ....kmmmmmmnk.kbk.
 ..kkkkkkkkkkkkkbk.
-....kssssssk..kbk.
-....kssssksk..kbk.
+....khhssssk..kbk.
+....kHsssksk..kbk.
 ....kssssssk..kbk.
 .....kssssk...kbk.
 ....kmmmmmmk..kbk.
@@ -67,8 +69,8 @@ rows = """
 ....kmmmmmmnk.kbk.
 ....kmmmmmmnk.kbk.
 ..kkkkkkkkkkkkkbk.
-....kssssssk..kbk.
-....kssssksk..kbk.
+....khhssssk..kbk.
+....kHsssksk..kbk.
 ....kssssssk..kbk.
 .....kssssk...kbk.
 ....kmmmmmmk..kbk.
@@ -108,8 +110,8 @@ rows = """
 ....kmmmmmmnk.kbk.
 ....kmmmmmmnk.kbk.
 ..kkkkkkkkkkkkkbk.
-....kssssssk..kbk.
-....kssssksk..kbk.
+....khhssssk..kbk.
+....kHsssksk..kbk.
 ....kssssssk..kbk.
 .....kssssk...kbk.
 ....kmmmmmmk..kbk.

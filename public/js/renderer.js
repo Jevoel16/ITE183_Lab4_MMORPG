@@ -885,7 +885,8 @@ class CanvasRenderer {
             ctx.shadowBlur  = 18 + 8 * Math.sin(Date.now() / 100);
         }
 
-        // Class sprite (+ the Goblin King's Crown if worn)
+        // Companion trails behind, then the class sprite (+ the Goblin King's Crown if worn)
+        this._drawCompanion(p, sx, sy, facing);
         this._drawClassSprite(p, sx, sy, facing, flashing);
         if (p.equipment?.head?.id === 'goblin_crown') this._drawCrown(p.class, sx, sy, facing);
         if (p.buffs?.berserk) ctx.restore();
@@ -1018,11 +1019,26 @@ class CanvasRenderer {
         const walking = now - (p._movedAt ?? 0) < 100;
         const frame   = walking ? (Math.floor(now / 150) % 2 ? 'walk-2' : 'walk-1') : 'idle';
 
-        const img = Sprites.getFrame(p.class, p.color, frame, flashing);
+        const img = Sprites.getFrame(p.class, p.color, frame, flashing, { skin: p.skin, hair: p.hair });
         if (!img) return;
         flipDraw(this.ctx, sx, sy, facing, () => {
             this.ctx.imageSmoothingEnabled = false;
             this.ctx.drawImage(img, -27, -108, 54, 108);
+        });
+    }
+
+    /** The hero's companion, 44 px behind them at 3x; the wisp floats. */
+    _drawCompanion(p, sx, sy, facing) {
+        if (!p.companion) return;
+        const now = Date.now();
+        const walking = now - (p._movedAt ?? 0) < 100;
+        const frame = p.companion === 'wisp' || walking ? Math.floor(now / 200) % 2 : 0;
+        const c = Sprites.getCompanion(p.companion, frame);
+        if (!c) return;
+        const lift = p.companion === 'wisp' ? 40 + Math.round(4 * Math.sin(now / 300)) : 0;
+        flipDraw(this.ctx, sx - facing * 44, sy - lift, facing, () => {
+            this.ctx.imageSmoothingEnabled = false;
+            this.ctx.drawImage(c.img, c.sx, 0, c.w, c.h, -18, -30, 36, 30);
         });
     }
 

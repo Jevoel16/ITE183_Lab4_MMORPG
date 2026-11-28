@@ -4,5 +4,5 @@ node_modules/
 !.env.example
 *.log
 .DS_Store
-public/sprites/*-preview.png
+public/sprites/**/*-preview.png
 data/

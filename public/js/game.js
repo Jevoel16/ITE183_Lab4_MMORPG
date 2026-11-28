@@ -93,7 +93,7 @@ class GameController {
         if (!cfg) { console.error('No playerConfig found!'); return; }
         Audio.init();
         Network.connect();
-        Network.joinGame(cfg.name, cfg.characterClass, cfg.color);
+        Network.joinGame(cfg);
 
         // Start the loop
         this._lastTime = performance.now();
@@ -363,7 +363,7 @@ class GameController {
         if (dx !== 0) {
             this.state.action = null;
             self.facing = dx < 0 ? 'left' : 'right';
-            self.x += dx * this.WALK_SPEED * dt;
+            self.x += dx * this.WALK_SPEED * (1 + (self.speedBonus ?? 0)) * dt;
         } else if (this.state.action) {
             this._updateAction(self, dt);
         }
@@ -407,7 +407,7 @@ class GameController {
     _walkToward(self, goalX, reach, dt) {
         const diff = goalX - self.x;
         if (Math.abs(diff) <= reach) return true;
-        const step = Math.min(this.WALK_SPEED * dt, Math.abs(diff) - reach);
+        const step = Math.min(this.WALK_SPEED * (1 + (self.speedBonus ?? 0)) * dt, Math.abs(diff) - reach);
         self.x     += Math.sign(diff) * step;
         self.facing = diff < 0 ? 'left' : 'right';
         return Math.abs(goalX - self.x) <= reach + 0.5;

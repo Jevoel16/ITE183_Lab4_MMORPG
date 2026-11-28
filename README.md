@@ -59,6 +59,30 @@ First-time players read an 8-page storybook before hero creation: the Celestial 
 
 The page text lives in `public/js/story.js`. Each page has a 64x40 pixel illustration in `public/sprites/story/` (a spritegen `.toml` and its `.png`), shown at full width with `image-rendering: pixelated`. Arrow keys turn pages, and focus moves to the page title so screen readers read the new page.
 
+## Hero creation
+New heroes are made in three steps, with a live 3x preview that shows the class sprite, colours and companion.
+
+1. **Look:** name (3 to 18 characters), class, colour, skin tone (4) and hair colour (6).
+2. **Origin and trait:**
+
+| Origin | Perk |
+|---|---|
+| Market Orphan | +30 starting gold and 2 extra Health Potions |
+| Exiled Knight | +2 DEF and a Dented Helm (+1 DEF, +1 RES) |
+| Forest Hermit | +3 MP regen and 2 extra Mana Potions |
+| Dawn Acolyte | +20% healing and a Prayer Charm (+2 RES) |
+
+| Trait | Perk |
+|---|---|
+| Brave | +10% critical hit chance |
+| Stalwart | +3 DEF |
+| Swift | +15% walk speed |
+| Wise | +20 max MP |
+
+3. **Oath and companion:** one of four oath lines (shown when someone inspects you), and a fox, owl or wisp that follows the hero. Companions are cosmetic.
+
+The options live in `server/gameData.js` (`SKIN_TONES`, `HAIR_COLORS`, `ORIGINS`, `TRAITS`, `OATHS`, `COMPANIONS`) and reach the page through `GET /api/hero-options`. `player:join` checks every choice again in `validateHero` (`server/hero.js`) and answers `error:join` with the reason if one is wrong. Lasting perks are applied by `heroPerks` in `server/utils.js`.
+
 ## Gameplay
 **Classes** (max level 5). Each class has 4 skills on Q / W / E / R:
 
@@ -111,6 +135,7 @@ ITE183_Lab4_MMORPG/
 │   ├── auth.js        OAuth routes, session cookie, /api/me and /logout
 │   ├── accounts.js    JSON account store (data/accounts.json)
 │   ├── config.js      Reads and checks the .env settings at start-up
+│   ├── hero.js        Checks a new hero and gives its origin gifts
 │   ├── gameData.js    Static data: ITEMS, CLASSES, SKILLS, QUESTS, ROOMS, MONSTER_TEMPLATES, spawns
 │   └── utils.js       Shared helpers
 └── public/
@@ -127,6 +152,7 @@ ITE183_Lab4_MMORPG/
     │   └── input.js     Alternative input manager (loaded but not initialised; game.js handles input)
     └── sprites/
         ├── story/             storybook illustrations (.toml + .png)
+        ├── companions/        fox, owl and wisp (12x10, two frames)
         ├── <class>.toml       spritegen spec (the source to edit)
         └── <class>-sheet.png  rendered sheet the game loads
 ```
@@ -134,7 +160,13 @@ ITE183_Lab4_MMORPG/
 ## Class sprites
 Each class (warrior, mage, paladin, healer) is an 18x36 pixel sprite drawn at 3x. A sheet holds three frames in one row: `idle`, `walk-1`, `walk-2`. The walk frames play while a character is moving.
 
-Two palette colours are reserved for the colour a player picks at character creation: `#ff00ff` (base) and `#b000b0` (shade). `public/js/sprites.js` swaps them for the chosen colour and a 65% darker version of it, then caches the result.
+Six palette colours are reserved for choices made at hero creation. `public/js/sprites.js` swaps each base colour for the chosen one and each shade for a 65% darker version of it, then caches the result.
+
+| Base | Shade | Replaced by |
+|---|---|---|
+| `#ff00ff` | `#b000b0` | Colour |
+| `#00ffff` | `#00b0b0` | Skin tone |
+| `#ffff00` | `#b0b000` | Hair colour |
 
 To change a sprite, edit its spec and render the sheet again:
 
@@ -151,7 +183,7 @@ The socket only connects after sign-in; the server refuses a handshake without a
 
 **Client → server:** `player:join`, `player:move`, `player:skill`, `player:emote`, `player:inspect`, `player:respawn`, `combat:attack`, `room:change`, `chat:send`, `inventory:use`, `inventory:equip`, `shop:buy`, `quest:accept`, `quest:complete`, `duel:request`, `duel:accept`, `duel:decline`
 
-**Server → client** (main ones): `game:state`, `player:joined` / `player:left` / `player:moved`, `combat:damage`, `monster:died` / `monster:respawned` / `monsters:moved`, `player:levelup`, `player:xpGold`, `quest:accepted` / `quest:completed`, `shop:bought`, `inventory:updated`, `duel:started` / `duel:ended`, `boss:defeated`, `chat:message` / `chat:system`, and `error:*` for rejected actions.
+**Server → client** (main ones): `game:state`, `player:joined` / `player:left` / `player:moved`, `combat:damage`, `monster:died` / `monster:respawned` / `monsters:moved`, `player:levelup`, `player:xpGold`, `quest:accepted` / `quest:completed`, `shop:bought`, `inventory:updated`, `duel:started` / `duel:ended`, `boss:defeated`, `chat:message` / `chat:system`, and `error:*` for rejected actions (`error:join` when a new hero fails a check).
 
 The full list is in the header comment of `public/js/network.js`.
 

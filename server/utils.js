@@ -4,7 +4,7 @@
 
 'use strict';
 
-const { CLASSES } = require('./gameData');
+const { CLASSES, ORIGINS, TRAITS } = require('./gameData');
 
 // ─── Geometry ──────────────────────────────────────────────────────────────────
 
@@ -43,11 +43,25 @@ function randInt(min, max) {
 
 // ─── Stats ─────────────────────────────────────────────────────────────────────
 
+/** Lasting perks from the hero's origin and trait (see ORIGINS / TRAITS). */
+function heroPerks(player) {
+    const origin = ORIGINS[player.origin] ?? {};
+    const trait  = TRAITS[player.trait] ?? {};
+    return {
+        def:      (origin.def ?? 0) + (trait.def ?? 0),
+        crit:     trait.crit ?? 0,
+        speed:    trait.speed ?? 0,
+        mpRegen:  origin.mpRegen ?? 0,
+        healMult: 1 + (origin.healMult ?? 0),
+    };
+}
+
 /**
  * Compute a player's effective ATK / MAG / DEF / RES from class, role-based
  * level growth, equipment, and active buffs (War Cry / Arcane Surge, Blessing).
  * @param {object} player
- * @returns {{ atk:number, mag:number, def:number, res:number }}
+ * Origin and trait perks add DEF, crit chance and healing power.
+ * @returns {{ atk:number, mag:number, def:number, res:number, crit:number, healMult:number }}
  */
 function getPlayerStats(player) {
     const cls    = CLASSES[player.class] ?? CLASSES.warrior;
@@ -58,13 +72,16 @@ function getPlayerStats(player) {
     const now    = Date.now();
     const buff   = now < (player.buffAtkExpiry ?? 0) ? player.buffAtk : 0;
     const bless  = now < (player.blessUntil ?? 0) ? player.blessAmount : 0;
+    const perks  = heroPerks(player);
 
     // Sum every stat source
     return {
         atk: cls.atk + lvl * gains.atk + bonus('atkBonus') + buff,
         mag: cls.mag + lvl * gains.mag + bonus('magBonus') + buff,
-        def: cls.def + lvl * gains.def + bonus('defBonus') + bless,
+        def: cls.def + lvl * gains.def + bonus('defBonus') + bless + perks.def,
         res: cls.res + lvl * gains.res + bonus('resBonus') + bless,
+        crit: perks.crit,
+        healMult: perks.healMult,
     };
 }
 
@@ -93,7 +110,7 @@ function calcDamage(base, damageType, attackerStats, targetStats) {
     const mitigation = isMagic ? (targetStats.res ?? 0) : (targetStats.def ?? 0);
 
     // Roll crit and apply mitigation
-    const isCrit = Math.random() < CRIT_CHANCE;
+    const isCrit = Math.random() < CRIT_CHANCE + (attackerStats.crit ?? 0);
     const raw    = (base + power) * (isCrit ? CRIT_MULTIPLIER : 1);
     const damage = Math.max(1, Math.round(raw - mitigation / 2));
 
@@ -171,6 +188,7 @@ function publicPlayer(player) {
         id, name, x, y, room, hp, maxHp, mp, maxMp,
         level, xp, xpToLevel, gold, class: cls, color,
         inventory, equipment, facing,
+        skin, hair, origin, trait, oath, companion,
     } = player;
     const now = Date.now();
 
@@ -178,6 +196,8 @@ function publicPlayer(player) {
         id, name, x, y, room, hp, maxHp, mp, maxMp,
         level, xp, xpToLevel, gold, class: cls, color,
         inventory, equipment, facing,
+        skin, hair, origin, trait, oath, companion,
+        speedBonus:  heroPerks(player).speed,
         stats:       getPlayerStats(player),
         attackRange: (CLASSES[cls] ?? CLASSES.warrior).attackRange,
         damageType:  (CLASSES[cls] ?? CLASSES.warrior).damageType,
@@ -194,6 +214,7 @@ function publicPlayer(player) {
 }
 
 module.exports = {
+    heroPerks,
     clamp,
     xDistance,
     randInt,

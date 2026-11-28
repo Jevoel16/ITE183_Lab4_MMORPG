@@ -5,7 +5,9 @@ fps = 6
 [palette]
 "." = "transparent"
 "k" = "#1a1c2c"
-"s" = "#e8c88a"
+"s" = "#00ffff"
+"h" = "#ffff00"
+"H" = "#b0b000"
 "m" = "#ff00ff"
 "w" = "#ece6d8"
 "W" = "#c0b8a8"

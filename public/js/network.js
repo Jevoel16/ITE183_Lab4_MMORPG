@@ -68,7 +68,7 @@ const SERVER_EVENTS = [
     'shop:bought', 'inventory:updated',
     'duel:request', 'duel:sent', 'duel:declined', 'duel:started', 'duel:ended',
     'error:room', 'error:combat', 'error:skill', 'error:quest', 'error:shop',
-    'error:inventory', 'error:duel', 'error:inspect',
+    'error:inventory', 'error:duel', 'error:inspect', 'error:join',
 ];
 
 /**
@@ -219,8 +219,9 @@ class NetworkManager {
     }
 
     /** Join the game with a chosen name, class, and colour. */
-    joinGame(name, characterClass, color) {
-        this.emit('player:join', { name, characterClass, color });
+    /** Join with a new hero from the creation screen; a saved hero ignores it. */
+    joinGame(hero) {
+        this.emit('player:join', hero);
     }
 
     /** Report the local player's x position and facing ('left' | 'right'). */
