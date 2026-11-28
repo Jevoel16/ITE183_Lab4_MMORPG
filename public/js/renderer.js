@@ -962,7 +962,7 @@ class CanvasRenderer {
      * Height follows each class's headgear so it sits on top of it.
      */
     _drawCrown(cls, sx, sy, facing) {
-        const tops = { warrior: -84, paladin: -84, healer: -86, mage: -106 };
+        const tops = { warrior: -84, paladin: -84, healer: -84, mage: -108 };
         const top  = tops[cls] ?? -84;
         flipDraw(this.ctx, sx, sy, facing, () => {
             const ctx = this.ctx;
@@ -1010,14 +1010,19 @@ class CanvasRenderer {
         this.ctx = saved;
     }
 
+    /** Class sprite from public/sprites, feet at (sx, sy), drawn at 3x. */
     _drawClassSprite(p, sx, sy, facing, flashing) {
+        // Walk cycle while x has changed in the last 100 ms
+        const now = Date.now();
+        if (p._lastX !== p.x) { p._lastX = p.x; p._movedAt = now; }
+        const walking = now - (p._movedAt ?? 0) < 100;
+        const frame   = walking ? (Math.floor(now / 150) % 2 ? 'walk-2' : 'walk-1') : 'idle';
+
+        const img = Sprites.getFrame(p.class, p.color, frame, flashing);
+        if (!img) return;
         flipDraw(this.ctx, sx, sy, facing, () => {
-            switch (p.class) {
-                case 'mage':    this._drawMage(p.color, flashing);    break;
-                case 'healer':  this._drawHealer(p.color, flashing);  break;
-                case 'paladin': this._drawPaladin(p.color, flashing); break;
-                default:        this._drawWarrior(p.color, flashing); break;
-            }
+            this.ctx.imageSmoothingEnabled = false;
+            this.ctx.drawImage(img, -27, -108, 54, 108);
         });
     }
 
@@ -1056,105 +1061,6 @@ class CanvasRenderer {
         ctx.fillStyle = isLocal ? '#ffe060' : '#ffb0b0';
         ctx.textAlign = 'center';
         ctx.fillText(label, sx, sy - 58);
-    }
-
-    // Class sprites — drawn facing right with feet at (0, 0)
-    _drawWarrior(color, flash) {
-        const { ctx } = this;
-        ctx.fillStyle = flash ? '#fff' : (color || '#e04020');
-        ctx.fillRect(-13, -62, 26, 42);
-        ctx.fillStyle = flash ? '#fff' : '#808080';
-        ctx.fillRect(-18, -62, 10, 10);
-        ctx.fillRect(8, -62, 10, 10);
-        ctx.fillStyle = '#e8c88a';
-        ctx.beginPath(); ctx.arc(0, -72, 11, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#606060';
-        ctx.fillRect(-11, -83, 22, 12);
-        ctx.fillStyle = '#404040';
-        ctx.fillRect(-12, -20, 10, 20);
-        ctx.fillRect(2, -20, 10, 20);
-        ctx.strokeStyle = '#c0c0c0'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(18, -40); ctx.lineTo(18, -82); ctx.stroke();
-        ctx.strokeStyle = '#804020'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(13, -50); ctx.lineTo(23, -50); ctx.stroke();
-    }
-
-    _drawMage(color, flash) {
-        const { ctx } = this;
-        ctx.fillStyle = flash ? '#fff' : (color || '#4040c0');
-        ctx.beginPath();
-        ctx.moveTo(-10, -65); ctx.lineTo(10, -65); ctx.lineTo(18, 0); ctx.lineTo(-18, 0);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#a0a0ff';
-        ctx.font = '8px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('✦', -3, -30);
-        ctx.fillText('✦', 4, -48);
-        ctx.fillStyle = '#e8c88a';
-        ctx.beginPath(); ctx.arc(0, -74, 10, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = flash ? '#fff' : (color || '#4040c0');
-        ctx.beginPath(); ctx.moveTo(-13, -82); ctx.lineTo(0, -108); ctx.lineTo(13, -82); ctx.closePath(); ctx.fill();
-        ctx.fillRect(-16, -84, 32, 5);
-        ctx.strokeStyle = '#8a6020'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(20, -85); ctx.stroke();
-        ctx.fillStyle = '#80e0ff';
-        ctx.shadowColor = '#40c0ff'; ctx.shadowBlur = 8;
-        ctx.beginPath(); ctx.arc(20, -88, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0;
-    }
-
-    _drawHealer(color, flash) {
-        const { ctx } = this;
-
-        // White robe with coloured sash
-        ctx.fillStyle = flash ? '#fff' : '#ece6d8';
-        ctx.beginPath();
-        ctx.moveTo(-10, -64); ctx.lineTo(10, -64); ctx.lineTo(16, 0); ctx.lineTo(-16, 0);
-        ctx.closePath(); ctx.fill();
-        ctx.fillStyle = flash ? '#fff' : (color || '#40a060');
-        ctx.fillRect(-11, -40, 22, 5);
-        ctx.fillRect(-3, -64, 6, 64);
-
-        // Head, hood, halo
-        ctx.fillStyle = '#e8c88a';
-        ctx.beginPath(); ctx.arc(0, -73, 10, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = flash ? '#fff' : '#ece6d8';
-        ctx.beginPath(); ctx.arc(0, -74, 12, Math.PI, 0); ctx.fill();
-        ctx.strokeStyle = 'rgba(255,230,120,0.9)';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(0, -92, 11, 3, 0, 0, Math.PI * 2); ctx.stroke();
-
-        // Staff with a green crystal
-        ctx.strokeStyle = '#b08840'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(19, 0); ctx.lineTo(19, -80); ctx.stroke();
-        ctx.fillStyle = '#70ffa0';
-        ctx.shadowColor = '#40ff80'; ctx.shadowBlur = 8;
-        ctx.beginPath(); ctx.moveTo(19, -94); ctx.lineTo(25, -84); ctx.lineTo(19, -78); ctx.lineTo(13, -84); ctx.closePath(); ctx.fill();
-        ctx.shadowBlur = 0;
-    }
-
-    _drawPaladin(color, flash) {
-        const { ctx } = this;
-        ctx.fillStyle = flash ? '#fff' : (color || '#c0a020');
-        ctx.fillRect(-13, -62, 26, 42);
-        ctx.fillStyle = '#e0c040';
-        ctx.fillRect(-8, -58, 16, 20);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-2, -56, 4, 14);
-        ctx.fillRect(-7, -51, 14, 4);
-        ctx.fillStyle = '#e8c88a';
-        ctx.beginPath(); ctx.arc(0, -72, 11, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#c0a020';
-        ctx.fillRect(-11, -83, 22, 12);
-        ctx.fillStyle = '#e0e0e0';
-        ctx.beginPath(); ctx.moveTo(-11, -77); ctx.bezierCurveTo(-25, -90, -22, -98, -14, -88); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(11, -77);  ctx.bezierCurveTo(25, -90, 22, -98, 14, -88);  ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#c0a020'; ctx.strokeStyle = '#806010'; ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-24, -58); ctx.lineTo(-24, -38); ctx.lineTo(-16, -28); ctx.lineTo(-8, -38); ctx.lineTo(-8, -58);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#908010';
-        ctx.fillRect(-12, -20, 10, 20);
-        ctx.fillRect(2, -20, 10, 20);
     }
 
     _drawTargetRing(sx, sy, rx, solid) {
