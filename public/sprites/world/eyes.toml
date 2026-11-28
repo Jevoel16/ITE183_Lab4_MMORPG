@@ -1,0 +1,21 @@
+size = [8, 2]
+symmetry = "none"
+fps = 2
+
+[palette]
+"." = "transparent"
+"e" = "#ff2828"
+
+[[frames]]
+name = "open"
+rows = """
+ee....ee
+........
+"""
+
+[[frames]]
+name = "shut"
+rows = """
+........
+........
+"""

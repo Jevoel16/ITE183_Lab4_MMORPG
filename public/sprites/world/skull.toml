@@ -1,0 +1,22 @@
+size = [9, 8]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"u" = "#c0c0a0"
+"U" = "#8a8a70"
+
+[[frames]]
+name = "skull"
+rows = """
+...uuu...
+..uuuuu..
+.uuuuuuu.
+.uukukuu.
+.uuuuuuu.
+..UUUUU..
+..UUkUU..
+..UUUUU..
+"""
