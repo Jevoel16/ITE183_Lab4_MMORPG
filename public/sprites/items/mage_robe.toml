@@ -1,0 +1,30 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"y" = "#e0b020"
+"v" = "#3050a0"
+
+[[frames]]
+name = "mage_robe"
+rows = """
+................
+................
+.....kkkkkk.....
+....kvvyyvvk....
+....kvvyyvvk....
+....kvvyyvvk....
+...kvvvyyvvvk...
+...kvvvyyvvvk...
+...kvvvyyvvvk...
+..kvvvvyyvvvvk..
+..kvvvvyyvvvvk..
+..kvvvvyyvvvvk..
+.kvvvvvyyvvvvvk.
+.kvvvvvyyvvvvvk.
+.kvvvvvyyvvvvvk.
+..kkkkkkkkkkkk..
+"""

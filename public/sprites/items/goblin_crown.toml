@@ -1,0 +1,34 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"B" = "#5a3c18"
+"y" = "#e0b020"
+"Y" = "#fff090"
+"g" = "#4c8a4a"
+"p" = "#8a50d0"
+"h" = "#c0392b"
+
+[[frames]]
+name = "goblin_crown"
+rows = """
+................
+................
+................
+..k..k..k.k..k..
+.kYkkYkkYkYkkYk.
+.kykkykkykykkyk.
+.kykkykkykykkyk.
+.kykkykkykykkyk.
+.kyyyyyyyyyyyyk.
+.kyyyyyyyyyyyyk.
+.kyygyyhyyypyyk.
+.kyyyyyyyyyyyyk.
+.kBBBBBBBBBBBBk.
+..kkkkkkkkkkkk..
+................
+................
+"""

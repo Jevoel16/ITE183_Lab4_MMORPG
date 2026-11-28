@@ -1,0 +1,31 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"b" = "#8a6020"
+"c" = "#909aa8"
+"C" = "#d8dee8"
+
+[[frames]]
+name = "training_mace"
+rows = """
+...........k....
+..........kCk...
+.........kccck..
+........kccccck.
+.......kcccCccck
+.......kcccccccC
+.......kccccccck
+........kccccck.
+.......kbkccck..
+......kbk.kkk...
+.....kbk........
+....kbk.........
+...kbk..........
+..kbk...........
+.kbk............
+..k.............
+"""

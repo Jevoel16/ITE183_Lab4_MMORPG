@@ -1,0 +1,31 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"p" = "#8a50d0"
+"P" = "#c8a0ff"
+"L" = "#6a4a2a"
+
+[[frames]]
+name = "arcane_staff"
+rows = """
+...........kkk..
+..........kpppk.
+.........kpppppk
+.........kppPppk
+.........kpppppk
+..........kpppk.
+.........kLkkk..
+........kLk.....
+.......kLk......
+......kLk.......
+.....kLk........
+.....kLk........
+....kLk.........
+...kLk..........
+..kLk...........
+.kLk............
+"""

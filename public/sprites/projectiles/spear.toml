@@ -1,0 +1,20 @@
+size = [24, 5]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"b" = "#6a4020"
+"C" = "#d0d0d0"
+"r" = "#a02020"
+
+[[frames]]
+name = "spear"
+rows = """
+.kk...............kkk...
+krrkkkkkkkkkkkkkkkCCCkk.
+brrbbbbbbbbbbbbbbbCCCCCk
+krrkkkkkkkkkkkkkkkCCCkk.
+.kk...............kkk...
+"""

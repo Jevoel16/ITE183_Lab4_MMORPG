@@ -1,0 +1,30 @@
+size = [16, 16]
+symmetry = "none"
+fps = 6
+
+[palette]
+"." = "transparent"
+"k" = "#1a1c2c"
+"l" = "#a07850"
+"L" = "#6a4a2a"
+
+[[frames]]
+name = "padded_tunic"
+rows = """
+................
+................
+.kkkkk....kkkkk.
+klllllk..klllllk
+klllllkkkklllllk
+kllllllllllllllk
+kllllllllllllllk
+kllllllllllllllk
+.kkllllllllllkk.
+..kllllllllllk..
+..kllllllllllk..
+..kllllllllllk..
+..kLLLLLLLLLLk..
+..kLLLLLLLLLLk..
+...kkkkkkkkkk...
+................
+"""

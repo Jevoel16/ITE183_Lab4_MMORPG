@@ -8,7 +8,8 @@
  *   #ff00ff / #b000b0  the chosen colour
  *   #00ffff / #00b0b0  skin tone
  *   #ffff00 / #b0b000  hair colour
- * Companion sheets (public/sprites/companions) are two 12x10 frames.
+ * Everything else (monsters, NPCs, companions, projectiles) is listed in
+ * SHEETS and drawn through getSprite; item icons are one 16x16 PNG each.
  */
 
 const SPRITE_W = 18;
@@ -22,9 +23,28 @@ const KEY_SKIN_SHADE = [0, 176, 176];
 const KEY_HAIR  = [255, 255, 0];
 const KEY_HAIR_SHADE = [176, 176, 0];
 const DEFAULT_LOOK = { skin: '#e8c88a', hair: '#6a4020' };
-const COMPANION_W = 12;
-const COMPANION_H = 10;
-const COMPANIONS = ['fox', 'owl', 'wisp'];
+
+// key → sheet path, frame size and frame names (in sheet order)
+const SHEETS = {
+    goblin:        { src: 'monsters/goblin-sheet.png',      w: 16, h: 22, frames: ['idle', 'walk-1', 'walk-2', 'attack'] },
+    goblin_king:   { src: 'monsters/goblin-king-sheet.png', w: 32, h: 46, frames: ['idle', 'walk-1', 'walk-2', 'attack'] },
+    seraphel:      { src: 'npcs/seraphel-sheet.png', w: 18, h: 28, frames: ['idle-1', 'idle-2'] },
+    brom:          { src: 'npcs/brom-sheet.png',     w: 18, h: 28, frames: ['idle-1', 'idle-2'] },
+    hilda:         { src: 'npcs/hilda-sheet.png',    w: 18, h: 28, frames: ['idle-1', 'idle-2'] },
+    pip:           { src: 'npcs/pip-sheet.png',      w: 18, h: 28, frames: ['idle-1', 'idle-2'] },
+    fox:           { src: 'companions/fox-sheet.png',  w: 12, h: 10, frames: ['walk-1', 'walk-2'] },
+    owl:           { src: 'companions/owl-sheet.png',  w: 12, h: 10, frames: ['walk-1', 'walk-2'] },
+    wisp:          { src: 'companions/wisp-sheet.png', w: 12, h: 10, frames: ['walk-1', 'walk-2'] },
+    fireball:      { src: 'projectiles/fireball-sheet.png',    w: 9, h: 9, frames: ['frame-1', 'frame-2'] },
+    'holy-bolt':   { src: 'projectiles/holy-bolt-sheet.png',   w: 9, h: 9, frames: ['frame-1', 'frame-2'] },
+    'arcane-bolt': { src: 'projectiles/arcane-bolt-sheet.png', w: 9, h: 9, frames: ['frame-1', 'frame-2'] },
+    spear:         { src: 'projectiles/spear-sheet.png', w: 24, h: 5, frames: ['spear'] },
+};
+
+/** Icon path for an item id (public/sprites/items/<id>.toml is the source). */
+function itemIconSrc(itemId) {
+    return `/sprites/items/${itemId}-sheet.png`;
+}
 
 /** Parse '#rgb' or '#rrggbb' into [r, g, b]; anything else gives the default blue. */
 function parseHex(color) {
@@ -61,19 +81,51 @@ class SpriteSheets {
             img.src = `/sprites/${cls}-sheet.png`;
             this.sheets[cls] = img;
         }
-        this.companions = {};
-        for (const kind of COMPANIONS) {
+        this.extra = {};
+        for (const [key, sheet] of Object.entries(SHEETS)) {
             const img = new Image();
-            img.src = `/sprites/companions/${kind}-sheet.png`;
-            this.companions[kind] = img;
+            img.src = `/sprites/${sheet.src}`;
+            this.extra[key] = img;
         }
     }
 
-    /** Companion sheet image and the source x of frame 0 or 1, or null while loading. */
-    getCompanion(kind, frame) {
-        const img = this.companions[kind];
-        if (!img || !img.complete || img.naturalWidth === 0) return null;
-        return { img, sx: (frame % 2) * COMPANION_W, w: COMPANION_W, h: COMPANION_H };
+    /**
+     * One frame of a SHEETS sprite as a canvas at 1x, or null while loading.
+     * `frame` is a frame name or an index (wraps around); `flash` whitens it.
+     */
+    getSprite(key, frame, flash = false) {
+        const sheet = SHEETS[key];
+        const img = this.extra[key];
+        if (!sheet || !img.complete || img.naturalWidth === 0) return null;
+        const index = typeof frame === 'number'
+            ? frame % sheet.frames.length
+            : Math.max(0, sheet.frames.indexOf(frame));
+
+        const cacheKey = `sheet|${key}|${index}|${flash}`;
+        if (this.cache.has(cacheKey)) return this.cache.get(cacheKey);
+        const canvas = document.createElement('canvas');
+        canvas.width = sheet.w;
+        canvas.height = sheet.h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, index * sheet.w, 0, sheet.w, sheet.h, 0, 0, sheet.w, sheet.h);
+        if (flash) {
+            ctx.globalCompositeOperation = 'source-atop';
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, sheet.w, sheet.h);
+        }
+        this.cache.set(cacheKey, canvas);
+        return canvas;
+    }
+
+    /** An <img> of an item's 16x16 icon, scaled with crisp pixels by CSS. */
+    itemIcon(item) {
+        const img = document.createElement('img');
+        img.className = 'item-icon';
+        img.src = itemIconSrc(item.id);
+        img.alt = '';
+        img.width = 16;
+        img.height = 16;
+        return img;
     }
 
     /**
@@ -124,4 +176,4 @@ function sameRgb(a, b) {
 }
 
 if (typeof window !== 'undefined') window.Sprites = new SpriteSheets();
-if (typeof module !== 'undefined') module.exports = { parseHex, shadeOf, recolourPairs };
+if (typeof module !== 'undefined') module.exports = { parseHex, shadeOf, recolourPairs, SHEETS, itemIconSrc };

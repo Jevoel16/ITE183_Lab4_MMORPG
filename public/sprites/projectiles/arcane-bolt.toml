@@ -1,0 +1,37 @@
+size = [9, 9]
+symmetry = "none"
+fps = 8
+
+[palette]
+"." = "transparent"
+"a" = "#3050c0"
+"b" = "#5aa9ff"
+"c" = "#e0f8ff"
+
+[[frames]]
+name = "frame-1"
+rows = """
+..aaaaa..
+.aabbbaa.
+aabbbbbaa
+abbcccbba
+abbcccbba
+abbcccbba
+aabbbbbaa
+.aabbbaa.
+..aaaaa..
+"""
+
+[[frames]]
+name = "frame-2"
+rows = """
+.........
+...aaa...
+..abbba..
+.abbbbba.
+.abbcbba.
+.abbbbba.
+..abbba..
+...aaa...
+.........
+"""

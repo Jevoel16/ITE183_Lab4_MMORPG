@@ -598,15 +598,6 @@ class CanvasRenderer {
         const sy = this._groundY();
         const t  = Date.now() / 1000;
 
-        // Role palette
-        const looks = {
-            seraphel: { robe: '#2040a0', hem: '#102080', prop: 'staff' },
-            brom:     { robe: '#6a4020', hem: '#3a2010', prop: 'hammer' },
-            hilda:    { robe: '#707888', hem: '#40485a', prop: 'shield' },
-            pip:      { robe: '#2a7040', hem: '#164020', prop: 'flask' },
-        };
-        const look = looks[npc.id] || looks.seraphel;
-
         // Hover aura
         if (hovered) {
             const aura = ctx.createRadialGradient(sx, sy - 35, 0, sx, sy - 35, 60);
@@ -616,41 +607,11 @@ class CanvasRenderer {
             ctx.fillRect(sx - 60, sy - 95, 120, 120);
         }
 
-        // Body, hem, head, eyes
-        ctx.fillStyle = look.robe;
-        ctx.fillRect(sx - 12, sy - 52, 24, 44);
-        ctx.fillStyle = look.hem;
-        ctx.fillRect(sx - 15, sy - 10, 30, 10);
-        ctx.fillStyle = '#e8c88a';
-        ctx.beginPath(); ctx.arc(sx, sy - 62, 12, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#20209a';
-        ctx.fillRect(sx - 5, sy - 65, 3, 3);
-        ctx.fillRect(sx + 2, sy - 65, 3, 3);
-
-        // Held prop
-        ctx.lineCap = 'round';
-        if (look.prop === 'staff') {
-            ctx.strokeStyle = '#8a6020'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(sx + 20, sy); ctx.lineTo(sx + 20, sy - 80); ctx.stroke();
-            ctx.fillStyle = '#ffe060';
-            ctx.beginPath(); ctx.arc(sx + 20, sy - 83, 6, 0, Math.PI * 2); ctx.fill();
-        } else if (look.prop === 'hammer') {
-            const swing = Math.sin(t * 3) * 0.3;
-            ctx.save(); ctx.translate(sx + 18, sy - 35); ctx.rotate(swing);
-            ctx.strokeStyle = '#6a4020'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -28); ctx.stroke();
-            ctx.fillStyle = '#909090'; ctx.fillRect(-8, -36, 16, 10);
-            ctx.restore();
-        } else if (look.prop === 'shield') {
-            ctx.fillStyle = '#3050a0';
-            ctx.beginPath();
-            ctx.moveTo(sx - 30, sy - 50); ctx.lineTo(sx - 14, sy - 50);
-            ctx.lineTo(sx - 14, sy - 30); ctx.lineTo(sx - 22, sy - 20); ctx.lineTo(sx - 30, sy - 30);
-            ctx.closePath(); ctx.fill();
-        } else if (look.prop === 'flask') {
-            ctx.fillStyle = `hsl(${(t * 60) % 360},80%,55%)`;
-            ctx.beginPath(); ctx.arc(sx + 20, sy - 30, 7, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#d0d0d0'; ctx.fillRect(sx + 18, sy - 42, 4, 6);
+        // NPC sprite at 3x (public/sprites/npcs), two idle frames
+        const img = Sprites.getSprite(npc.id, Math.floor(t / 0.6));
+        if (img) {
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(img, Math.round(sx - 27), sy - 84, 54, 84);
         }
 
         // Name + title tag
@@ -702,11 +663,19 @@ class CanvasRenderer {
                 this._drawTargetRing(sx, sy, m.width * 0.7, s.targetId === m.id);
             }
 
-            // Body
-            flipDraw(this.ctx, sx, sy, facing, () => {
-                if (m.sprite === 'goblin_king') this._drawGoblinKing(flashing);
-                else                            this._drawGoblin(flashing);
-            });
+            // Body: attack frame right after a hit, walk cycle while moving
+            const key = m.sprite === 'goblin_king' ? 'goblin_king' : 'goblin';
+            const attacking = Date.now() - (this.slashEffects.get(m.id)?.born ?? 0) < 250;
+            const frame = attacking ? 'attack'
+                : moving || m.aggro ? (Math.floor(Date.now() / 180) % 2 ? 'walk-2' : 'walk-1') : 'idle';
+            const body = Sprites.getSprite(key, frame, flashing);
+            if (body) {
+                const w = body.width * 3, h = body.height * 3;
+                flipDraw(this.ctx, sx, sy, facing, () => {
+                    this.ctx.imageSmoothingEnabled = false;
+                    this.ctx.drawImage(body, -w / 2, -h, w, h);
+                });
+            }
 
             // Crushing Blow wind-up: pulsing red glow + warning
             const wind = this.windups.get(m.id);
@@ -747,93 +716,6 @@ class CanvasRenderer {
             this.ctx.textAlign = 'center';
             this.ctx.fillText(m.name, sx, by - 5);
         });
-    }
-
-    /** Small green goblin, drawn facing right at origin (feet at 0,0) */
-    _drawGoblin(flash) {
-        const { ctx } = this;
-        const skin = flash ? '#ffffff' : '#4a9a3a';
-        const bob  = Math.sin(Date.now() / 200) * 1.5;
-
-        // Legs, tunic, arms
-        ctx.fillStyle = flash ? '#fff' : '#3a2a18';
-        ctx.fillRect(-10, -14, 7, 14);
-        ctx.fillRect(3, -14, 7, 14);
-        ctx.fillStyle = flash ? '#fff' : '#6a4a2a';
-        ctx.fillRect(-13, -38 + bob, 26, 26);
-        ctx.fillStyle = skin;
-        ctx.fillRect(-18, -34 + bob, 6, 16);
-
-        // Head with long ears
-        ctx.beginPath(); ctx.arc(0, -46 + bob, 12, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(-10, -50 + bob); ctx.lineTo(-24, -58 + bob); ctx.lineTo(-9, -42 + bob); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(10, -50 + bob);  ctx.lineTo(24, -58 + bob);  ctx.lineTo(9, -42 + bob);  ctx.fill();
-
-        // Eyes + grin
-        ctx.fillStyle = flash ? '#f88' : '#ffee00';
-        ctx.fillRect(1, -50 + bob, 4, 3);
-        ctx.fillRect(7, -50 + bob, 3, 3);
-        ctx.fillStyle = '#200';
-        ctx.fillRect(2, -41 + bob, 8, 2);
-
-        // Rusty dagger
-        ctx.strokeStyle = flash ? '#fff' : '#a0a0a0';
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(14, -26 + bob); ctx.lineTo(28, -40 + bob); ctx.stroke();
-        ctx.fillStyle = skin;
-        ctx.fillRect(12, -30 + bob, 6, 6);
-    }
-
-    /** Big Goblin King with crown, cape and club */
-    _drawGoblinKing(flash) {
-        const { ctx } = this;
-        const skin = flash ? '#ffffff' : '#3a7a2a';
-        const bob  = Math.sin(Date.now() / 350) * 2;
-
-        // Cape
-        ctx.fillStyle = flash ? '#fff' : '#6a0a1a';
-        ctx.beginPath();
-        ctx.moveTo(-30, -100 + bob); ctx.lineTo(-48, 0); ctx.lineTo(20, 0); ctx.lineTo(10, -100 + bob);
-        ctx.closePath(); ctx.fill();
-
-        // Legs + belly
-        ctx.fillStyle = flash ? '#fff' : '#2a1a10';
-        ctx.fillRect(-26, -30, 18, 30);
-        ctx.fillRect(8, -30, 18, 30);
-        ctx.fillStyle = skin;
-        ctx.beginPath(); ctx.ellipse(0, -62 + bob, 38, 40, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = flash ? '#fff' : '#5a3a1a';
-        ctx.fillRect(-36, -42 + bob, 72, 8);
-
-        // Head, ears, tusks, eyes
-        ctx.fillStyle = skin;
-        ctx.beginPath(); ctx.arc(0, -110 + bob, 22, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(-18, -116 + bob); ctx.lineTo(-44, -130 + bob); ctx.lineTo(-16, -102 + bob); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(18, -116 + bob);  ctx.lineTo(44, -130 + bob);  ctx.lineTo(16, -102 + bob);  ctx.fill();
-        ctx.fillStyle = '#f0e8d0';
-        ctx.fillRect(2, -98 + bob, 4, 8);
-        ctx.fillRect(12, -98 + bob, 4, 8);
-        ctx.fillStyle = flash ? '#f88' : '#ff3010';
-        ctx.shadowColor = '#ff0000'; ctx.shadowBlur = flash ? 0 : 8;
-        ctx.fillRect(2, -116 + bob, 6, 4);
-        ctx.fillRect(12, -116 + bob, 6, 4);
-        ctx.shadowBlur = 0;
-
-        // Crown
-        ctx.fillStyle = flash ? '#fff' : '#e0b020';
-        ctx.beginPath();
-        ctx.moveTo(-18, -128 + bob);
-        [-18, -12, -6, 0, 6, 12, 18].forEach((x, i) => ctx.lineTo(x, (i % 2 ? -140 : -150) + bob));
-        ctx.lineTo(18, -128 + bob);
-        ctx.closePath(); ctx.fill();
-
-        // Spiked club
-        ctx.strokeStyle = flash ? '#fff' : '#5a3a1a';
-        ctx.lineWidth = 7;
-        ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(36, -60 + bob); ctx.lineTo(62, -120 + bob); ctx.stroke();
-        ctx.fillStyle = flash ? '#fff' : '#4a2a10';
-        ctx.beginPath(); ctx.arc(64, -124 + bob, 12, 0, Math.PI * 2); ctx.fill();
     }
 
     // ─────────────────────────────────────────────
@@ -1033,12 +915,12 @@ class CanvasRenderer {
         const now = Date.now();
         const walking = now - (p._movedAt ?? 0) < 100;
         const frame = p.companion === 'wisp' || walking ? Math.floor(now / 200) % 2 : 0;
-        const c = Sprites.getCompanion(p.companion, frame);
-        if (!c) return;
+        const img = Sprites.getSprite(p.companion, frame);
+        if (!img) return;
         const lift = p.companion === 'wisp' ? 40 + Math.round(4 * Math.sin(now / 300)) : 0;
         flipDraw(this.ctx, sx - facing * 44, sy - lift, facing, () => {
             this.ctx.imageSmoothingEnabled = false;
-            this.ctx.drawImage(c.img, c.sx, 0, c.w, c.h, -18, -30, 36, 30);
+            this.ctx.drawImage(img, -18, -30, 36, 30);
         });
     }
 
@@ -1105,7 +987,8 @@ class CanvasRenderer {
             this.projectiles.push({
                 fx: attacker.x + dir * 20, fy: attacker.y - 60,
                 tx: target.x, ty: target.y - 40,
-                color: '#5aa9ff', born: Date.now(),
+                sprite: attacker.class === 'mage' ? 'fireball' : attacker.class === 'healer' ? 'holy-bolt' : 'arcane-bolt',
+                born: Date.now(),
             });
             return;
         }
@@ -1150,21 +1033,14 @@ class CanvasRenderer {
             // Interpolated glowing orb (or a spear shaft)
             const x = b.fx + (b.tx - b.fx) * p - this.camera.x;
             const y = b.fy + (b.ty - b.fy) * p - this.camera.y;
-            if (b.spear) {
-                const ang = Math.atan2(b.ty - b.fy, b.tx - b.fx);
-                ctx.save();
-                ctx.translate(x, y); ctx.rotate(ang);
-                ctx.strokeStyle = '#6a4020'; ctx.lineWidth = 4;
-                ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(10, 0); ctx.stroke();
-                ctx.fillStyle = '#d0d0d0';
-                ctx.beginPath(); ctx.moveTo(10, -5); ctx.lineTo(22, 0); ctx.lineTo(10, 5); ctx.closePath(); ctx.fill();
-                ctx.restore();
-                return true;
-            }
+            const img = Sprites.getSprite(b.spear ? 'spear' : b.sprite ?? 'arcane-bolt', Math.floor(now / 80));
+            if (!img) return true;
+            const w = img.width * 3, h = img.height * 3;
             ctx.save();
-            ctx.fillStyle = b.color;
-            ctx.shadowColor = b.color; ctx.shadowBlur = 14;
-            ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+            ctx.imageSmoothingEnabled = false;
+            ctx.translate(Math.round(x), Math.round(y));
+            ctx.rotate(Math.atan2(b.ty - b.fy, b.tx - b.fx));
+            ctx.drawImage(img, -w / 2, -h / 2, w, h);
             ctx.restore();
             return true;
         });
