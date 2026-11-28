@@ -1,11 +1,13 @@
 # Realms of Etheryn: Browser MMORPG
 
-ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that runs in the browser. Players pick a class, explore rooms, fight goblins together, take quests, trade at shops, and duel each other.
+ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that runs in the browser. Players sign in with Google or GitHub, pick a class, explore rooms, fight goblins together, take quests, trade at shops, and duel each other. The hero is saved to the account, so it is still there on the next visit.
 
 ## Tech stack
 | Layer | Technology |
 |---|---|
-| Server | Node.js, Express 4 (static files), Socket.IO 4 (real-time events) |
+| Server | Node.js, Express 4 (static files, sign-in routes), Socket.IO 4 (real-time events) |
+| Sign-in | Google and GitHub OAuth 2.0 with `fetch` and `node:crypto`, signed session cookie |
+| Storage | `data/accounts.json` (accounts and saved heroes) |
 | Client | Plain HTML/CSS/JavaScript, HTML5 Canvas rendering, Socket.IO client |
 | Dev | nodemon (auto-restart), `node:test` |
 | Sprites | spritegen pixel-art specs (`.toml`) rendered to PNG sheets |
@@ -13,7 +15,13 @@ ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that
 The server is **authoritative**: it owns combat, damage, rewards, quests, shops and room transitions. Clients only report their own x position and facing direction, and they render the `game:state` and event updates the server broadcasts.
 
 ## Getting started
-Requirements: Node.js (tested with v22) and npm.
+Requirements: Node.js 22.9 or newer (for `--env-file-if-exists`) and npm.
+
+1. Create at least one OAuth app:
+   - **GitHub:** Settings → Developer settings → OAuth Apps → New OAuth App. Homepage `http://localhost:3000`, callback `http://localhost:3000/github-callback`.
+   - **Google:** Google Cloud console → APIs & Services → Credentials → Create OAuth client ID (Web application). Authorised redirect URI `http://localhost:3000/google-callback`.
+2. Copy `.env.example` to `.env` and fill in the Local block: `BASE_URL`, a random `SESSION_SECRET` of 32 or more characters, and the client ID and secret of each provider you set up. A provider with no keys is hidden on the login screen.
+3. Install and run:
 
 ```bash
 npm install
@@ -21,7 +29,29 @@ npm start          # or: npm run dev  (auto-restart with nodemon)
 npm test           # unit tests
 ```
 
-Open http://localhost:3000. To test multiplayer, open it in a second browser window or tab. The port can be changed with the `PORT` environment variable, e.g. `PORT=4000 npm start`.
+Open http://localhost:3000. The server stops at start-up and names the missing setting if `.env` is incomplete. If you change `PORT`, change `BASE_URL` and the callback URLs to match.
+
+To test multiplayer, open a second window signed in with a different account (for example GitHub in a normal window and Google in a private one). Each account has one hero, so signing in to the same account in a second tab closes the first one.
+
+## Sign-in
+The flow is the same as the Lab 3 Jmeet server, ported to Express (`server/auth.js`):
+
+1. The page asks `GET /api/me`. Without a valid session it gets 401 and shows the login screen with a button for each provider in `.env`.
+2. **Continue with Google / GitHub** goes to `/login/google` or `/login/github`, which stores a one-use `state` (10 minutes) and redirects to the provider.
+3. The provider sends the player back to `/google-callback` or `/github-callback`. The server checks the `state`, swaps the `code` for a token, reads the profile and signs an `etheryn_session` cookie (`HttpOnly; SameSite=Lax`, plus `Secure` on https, one hour).
+4. A new account goes to the story and hero creation. A returning one goes straight into the game with its saved hero.
+
+The client secret and the provider's token never reach the browser. Socket.IO connections without a valid cookie are refused. `POST /logout` only accepts requests whose `Origin` is `BASE_URL`, and it also closes that account's game socket. If sign-in fails, the provider sends the player back to `/?signin=<reason>` and the login screen explains it.
+
+Heroes (name, class, colour, level, XP, gold, gear, inventory and quests) are saved on disconnect and every 30 seconds to `data/accounts.json`. The file is written to a temp file and renamed, so a crash mid-save keeps the old copy. `data/` is ignored by git.
+
+| Method | Path | Response |
+|---|---|---|
+| GET | `/api/providers` | `["google","github"]`, the providers set up in `.env` |
+| GET | `/login/google`, `/login/github` | 302 to the provider |
+| GET | `/google-callback`, `/github-callback` | Session cookie and 302 to `/`, or 302 to `/?signin=expired\|denied\|failed\|unavailable` |
+| GET | `/api/me` | `{ user, hero, storySeen }`, or 401 |
+| POST | `/logout` | 200, or 403 for a foreign `Origin` |
 
 ## Gameplay
 **Classes** (max level 5). Each class has 4 skills on Q / W / E / R:
@@ -65,14 +95,22 @@ Open http://localhost:3000. To test multiplayer, open it in a second browser win
 ```
 ITE183_Lab4_MMORPG/
 ├── package.json
+├── .env.example       Settings template (copy to .env)
+├── data/              accounts.json, created at run time (not in git)
+├── docs/
+│   └── state-machines.md
 ├── test/              node:test unit tests
 ├── server/
 │   ├── index.js       Express + Socket.IO server; all game logic and event handlers
+│   ├── auth.js        OAuth routes, session cookie, /api/me and /logout
+│   ├── accounts.js    JSON account store (data/accounts.json)
+│   ├── config.js      Reads and checks the .env settings at start-up
 │   ├── gameData.js    Static data: ITEMS, CLASSES, SKILLS, QUESTS, ROOMS, MONSTER_TEMPLATES, spawns
 │   └── utils.js       Shared helpers
 └── public/
     ├── index.html     Page, HUD markup and styles
     ├── js/
+    │   ├── auth.js      Sign-in check and the first screen to show
     │   ├── game.js      Game loop, keyboard/mouse input, click-to-move, auto-attack
     │   ├── network.js   Socket.IO client wrapper (all emit/on in one place)
     │   ├── sprites.js   Loads the class sprite sheets and recolours them per player
@@ -101,6 +139,8 @@ spritegen sheet public/sprites/mage.toml -o public/sprites/mage-sheet.png
 Keep the size at 18x36 and the feet on the bottom row, or the crown and HP bar positions will be off.
 
 ## Socket.IO events
+The socket only connects after sign-in; the server refuses a handshake without a valid session cookie.
+
 **Client → server:** `player:join`, `player:move`, `player:skill`, `player:emote`, `player:inspect`, `player:respawn`, `combat:attack`, `room:change`, `chat:send`, `inventory:use`, `inventory:equip`, `shop:buy`, `quest:accept`, `quest:complete`, `duel:request`, `duel:accept`, `duel:decline`
 
 **Server → client** (main ones): `game:state`, `player:joined` / `player:left` / `player:moved`, `combat:damage`, `monster:died` / `monster:respawned` / `monsters:moved`, `player:levelup`, `player:xpGold`, `quest:accepted` / `quest:completed`, `shop:bought`, `inventory:updated`, `duel:started` / `duel:ended`, `boss:defeated`, `chat:message` / `chat:system`, and `error:*` for rejected actions.
