@@ -68,7 +68,7 @@ ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that
 |---|---|
 | Server | Node.js 26.13.1, Express 4.22.3, Socket.IO 4.8.4 |
 | Sign-in | Google and GitHub OAuth 2.0 with `fetch` and `node:crypto` |
-| Storage | `data/accounts.json` |
+| Storage | `data/dev/accounts.json` and `data/prod/accounts.json` |
 | Client | HTML, CSS and JavaScript, Canvas, WebRTC for voice |
 | Dev | nodemon 3.1.14, `node:test` |
 | Sprites | spritegen `.toml` specs rendered to PNG sheets |
@@ -81,7 +81,7 @@ flowchart LR
   B[Browser B] -->|page, /api/*, Socket.IO| S
   S -->|code exchange, profile| G[Google OAuth]
   S -->|code exchange, profile| GH[GitHub OAuth]
-  S --> D[(data/accounts.json)]
+  S --> D[(data/dev or data/prod)]
   A <-->|WebRTC party voice| B
   A -.->|STUN| ST[stun.l.google.com]
   B -.-> ST
@@ -91,21 +91,34 @@ The server owns combat, rewards, quests, shops and room changes. Clients send th
 
 ## Getting Started
 
-You need Node.js 22.9 or newer (for `--env-file-if-exists`), npm, and a Google or GitHub OAuth app (see [Configuration](#configuration)).
+You need Node.js 22.9 or newer (for `--env-file-if-exists`) and npm. Prod mode also needs a Google or GitHub OAuth app (see [Configuration](#configuration)).
 
 ```bash
 git clone https://github.com/MirkoLouis/ITE183_Lab4_MMORPG.git
 cd ITE183_Lab4_MMORPG
 npm install
-cp .env.example .env   # then fill in the Local block
-npm run dev            # http://localhost:3000, restarts on save
+npm run dev            # http://localhost:3000, no sign-in, restarts on save
 ```
 
-The server stops at start-up and names the missing setting if `.env` is incomplete. To test multiplayer, sign in with a different account in a second window (for example GitHub in a normal window and Google in a private one).
+There are two ways to run the server, and each keeps its own players:
+
+| | `npm run dev` | `npm run prod` |
+|---|---|---|
+| Sign-in | None: storybook, hero creation, then the game | Google or GitHub |
+| Player known by | Hero name (`dev:<name>`, any case) | Provider id (`google:<id>`, `github:<id>`) |
+| Saved to | `data/dev/accounts.json` | `data/prod/accounts.json` |
+| Needs `.env` | No (`PORT` is read if present) | Yes: `cp .env.example .env`, then fill in the Local block |
+| Restarts on save | Yes (nodemon) | No |
+
+A hero named Kael in dev and a hero named Kael in prod are different heroes. In dev, typing a name that already has a saved hero brings that hero back, so anyone who can reach the server can play as anyone: never expose dev mode to the internet.
+
+To test multiplayer in dev, open a second (private) window and make a hero with a different name. In prod, sign in with a different account in the second window (for example GitHub in a normal window and Google in a private one). Prod stops at start-up and names the missing setting if `.env` is incomplete.
+
+Saves from before the dev/prod split (`data/accounts.json`) move to `data/prod/accounts.json` on the first start.
 
 ## Configuration
 
-Settings live in `.env`, copied from [.env.example](.env.example). A provider with no keys is hidden on the login screen. If you change `PORT`, change `BASE_URL` and the callback URLs to match.
+Prod settings live in `.env`, copied from [.env.example](.env.example). A provider with no keys is hidden on the login screen. If you change `PORT`, change `BASE_URL` and the callback URLs to match.
 
 <details>
 <summary><b>Environment variables</b></summary>
@@ -143,7 +156,7 @@ Classes, rooms, quests, arena rules, voice chat and the full controls table are 
 
 ```
 ITE183_Lab4_MMORPG/
-├── data/      accounts.json, created at run time (not in git)
+├── data/      dev/ and prod/ accounts.json, created at run time (not in git)
 ├── docs/      architecture, gameplay, sprites, state machines, README images (images/)
 ├── public/    page, client scripts (js/) and sprite sheets (sprites/)
 ├── server/    Express + Socket.IO server, sign-in, parties, matches, game data
@@ -157,8 +170,9 @@ ITE183_Lab4_MMORPG/
 
 | Script | What it does |
 |---|---|
-| `npm start` | Runs the server with `.env` |
-| `npm run dev` | Same, restarting with nodemon on every save |
+| `npm run dev` | Dev mode: no sign-in, players by hero name, `data/dev/`, restarts with nodemon on every save |
+| `npm run prod` | Prod mode: Google/GitHub sign-in from `.env`, players by provider id, `data/prod/` |
+| `npm start` | Same as `npm run prod` (what hosting platforms run) |
 | `npm test` | Runs the unit tests |
 
 </details>

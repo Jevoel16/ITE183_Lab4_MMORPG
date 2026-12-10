@@ -2,24 +2,42 @@
 
 The server is **authoritative**: it owns combat, damage, rewards, quests, shops and room transitions. Clients only report their own x position and facing direction, and they render the `game:state` and event updates the server broadcasts.
 
-## Sign-in
+## Modes
+`npm run dev` starts the server with `--dev`; `npm run prod` and `npm start` do not. `server/config.js` (`modeFromArgs`, `loadConfig`) turns that into one config object, and every mode difference comes from it:
+
+| | dev | prod |
+|---|---|---|
+| Sign-in | `POST /api/dev-login` with the hero from the creation screen | Google / GitHub OAuth (below) |
+| Account key | `dev:<hero name, lower-cased>` | `google:<sub>`, `github:<id>` |
+| Cookie | `etheryn_dev_session`, signed with a fixed secret in `config.js` | `etheryn_session`, signed with `SESSION_SECRET` |
+| Store | `data/dev/accounts.json` | `data/prod/accounts.json` |
+| `.env` | Optional (`PORT` only) | Required |
+
+The two cookies have different names, so a dev cookie is never read in prod. After sign-in both modes share the same code: `/api/me`, the Socket.IO cookie check, saving and `/logout`. The dev secret is public on purpose: dev mode has no real sign-in to protect, and a fixed secret keeps players signed in across nodemon restarts.
+
+In dev, a guest reads the storybook first (remembered per browser in `localStorage`, because there is no account yet), then makes a hero. **Enter Etheryn** posts the hero to `/api/dev-login`, which runs `validateHero`, signs the cookie and marks the story as read. A name that already has a saved hero gets that hero back on join.
+
+At start-up, a `data/accounts.json` from before the split is moved to `data/prod/accounts.json`, unless that file already exists.
+
+## Sign-in (prod)
 The flow is the same as the Lab 3 Jmeet server, ported to Express (`server/auth.js`):
 
-1. The page asks `GET /api/me`. Without a valid session it gets 401 and shows the login screen with a button for each provider in `.env`.
+1. The page asks `GET /api/me`. Without a valid session it gets 401 (`{ mode: 'prod' }`) and shows the login screen with a button for each provider in `.env`.
 2. **Continue with Google / GitHub** goes to `/login/google` or `/login/github`, which stores a one-use `state` (10 minutes) and redirects to the provider.
 3. The provider sends the player back to `/google-callback` or `/github-callback`. The server checks the `state`, swaps the `code` for a token, reads the profile and signs an `etheryn_session` cookie (`HttpOnly; SameSite=Lax`, plus `Secure` on https, one hour).
 4. A new account reads the storybook, then makes a hero. A returning one goes straight into the game with its saved hero.
 
-The client secret and the provider's token never reach the browser. Socket.IO connections without a valid cookie are refused. `POST /logout` only accepts requests whose `Origin` is `BASE_URL`, and it also closes that account's game socket. If sign-in fails, the provider sends the player back to `/?signin=<reason>` and the login screen explains it.
+The client secret and the provider's token never reach the browser. Socket.IO connections without a valid cookie are refused. `POST /logout` and `POST /api/dev-login` only accept requests whose `Origin` is `BASE_URL` (prod) or matches the `Host` header (dev, which is reached by LAN address), and `/logout` also closes that account's game socket. If sign-in fails, the provider sends the player back to `/?signin=<reason>` and the login screen explains it.
 
-Heroes (name, class, colour, level, XP, gold, gear, inventory and quests) are saved on disconnect and every 30 seconds to `data/accounts.json`. The file is written to a temp file and renamed, so a crash mid-save keeps the old copy. `data/` is ignored by git.
+Heroes (name, class, colour, level, XP, gold, gear, inventory and quests) are saved on disconnect and every 30 seconds to the mode's `accounts.json`. The file is written to a temp file and renamed, so a crash mid-save keeps the old copy. `data/` is ignored by git.
 
 | Method | Path | Response |
 |---|---|---|
 | GET | `/api/providers` | `["google","github"]`, the providers set up in `.env` |
-| GET | `/login/google`, `/login/github` | 302 to the provider |
-| GET | `/google-callback`, `/github-callback` | Session cookie and 302 to `/`, or 302 to `/?signin=expired\|denied\|failed\|unavailable` |
-| GET | `/api/me` | `{ user, hero, storySeen }`, or 401 |
+| GET | `/login/google`, `/login/github` | Prod only. 302 to the provider |
+| GET | `/google-callback`, `/github-callback` | Prod only. Session cookie and 302 to `/`, or 302 to `/?signin=expired\|denied\|failed\|unavailable` |
+| POST | `/api/dev-login` | Dev only. Body: the hero. Session cookie and `{ user, restored }`, 400 with the reason, or 403 for a foreign `Origin` |
+| GET | `/api/me` | `{ user, hero, storySeen }`, or 401 with `{ mode: 'dev' \| 'prod' }` |
 | POST | `/api/story-seen` | Marks the storybook as read for this account, or 401 |
 | POST | `/logout` | 200, or 403 for a foreign `Origin` |
 
@@ -37,7 +55,7 @@ The full list is in the header comment of `public/js/network.js`.
 ITE183_Lab4_MMORPG/
 ├── package.json
 ├── .env.example       Settings template (copy to .env)
-├── data/              accounts.json, created at run time (not in git)
+├── data/              dev/ and prod/ accounts.json, created at run time (not in git)
 ├── docs/
 │   ├── architecture.md
 │   ├── gameplay.md
@@ -46,9 +64,9 @@ ITE183_Lab4_MMORPG/
 ├── test/              node:test unit tests
 ├── server/
 │   ├── index.js       Express + Socket.IO server; all game logic and event handlers
-│   ├── auth.js        OAuth routes, session cookie, /api/me and /logout
-│   ├── accounts.js    JSON account store (data/accounts.json)
-│   ├── config.js      Reads and checks the .env settings at start-up
+│   ├── auth.js        OAuth and dev sign-in routes, session cookie, /api/me and /logout
+│   ├── accounts.js    JSON account store per mode, and the move of the old store to prod
+│   ├── config.js      Picks dev or prod from --dev; reads and checks the .env settings for prod
 │   ├── hero.js        Checks a new hero and gives its origin gifts
 │   ├── party.js       Parties, party invites and the voice relay check
 │   ├── match.js       Arena match state machine, teams and spawn spots
