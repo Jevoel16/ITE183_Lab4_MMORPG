@@ -1824,19 +1824,26 @@
                     status.classList.add('error');
                     retry.hidden = false;
                     break;
-                case AuthStatus.SIGNED_IN: {
-                    const { hero } = authState.me;
-                    const screen = firstScreen(authState.me);
-                    if (screen === 'game-screen') {
-                        window.playerConfig = { name: hero.name, characterClass: hero.class };
-                        showGameScreen();
-                    } else if (screen === 'story-screen') {
-                        openStory('first');
-                    } else {
-                        showCharScreen();
-                    }
+                case AuthStatus.GUEST:
+                    // Dev mode: same order as prod (story once, then hero creation)
+                    showFirstScreen({ hero: null, storySeen: localStorage.getItem(DEV_STORY_KEY) === '1' });
                     break;
-                }
+                case AuthStatus.SIGNED_IN:
+                    showFirstScreen(authState.me);
+                    break;
+            }
+        }
+
+        /** Open the screen firstScreen() picks: the game, the storybook or hero creation. */
+        function showFirstScreen(me) {
+            const screen = firstScreen(me);
+            if (screen === 'game-screen') {
+                window.playerConfig = { name: me.hero.name, characterClass: me.hero.class };
+                showGameScreen();
+            } else if (screen === 'story-screen') {
+                openStory('first');
+            } else {
+                showCharScreen();
             }
         }
 
@@ -1912,6 +1919,12 @@
         async function finishStory() {
             if (story.mode === 'reread') {
                 showScreen('game-screen');
+                return;
+            }
+            // Dev guests have no account yet: remember the story in this browser
+            if (authState.status === AuthStatus.GUEST) {
+                localStorage.setItem(DEV_STORY_KEY, '1');
+                showCharScreen();
                 return;
             }
             const next = document.getElementById('story-next');
@@ -2234,7 +2247,7 @@
         /* -------------------------------------------------------
            ENTER GAME
         ------------------------------------------------------- */
-        function enterGame() {
+        async function enterGame() {
             const error = nameError();
             const errEl = document.getElementById('char-error');
             if (error) {
@@ -2257,11 +2270,40 @@
                 companion: charState.companion,
             };
 
+            // Dev mode: the hero name signs in, so the socket has an account
+            if (authState.status === AuthStatus.GUEST && !(await devSignIn(window.playerConfig, errEl))) return;
+
             if (window.Game._started) {
                 showScreen('game-screen');
                 Network.joinGame(window.playerConfig);
             } else {
                 showGameScreen();
+            }
+        }
+
+        /**
+         * Dev mode only: POST the hero to /api/dev-login, which sets the session
+         * cookie for that name. Shows the server's reason and returns false on failure.
+         */
+        async function devSignIn(hero, errEl) {
+            const enter = document.getElementById('enter-btn');
+            enter.disabled = true;
+            try {
+                const res = await fetch('/api/dev-login', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(hero),
+                });
+                const reply = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(reply.error ?? `The server answered ${res.status}.`);
+                authState = authTransition(authState, { type: 'session', me: { user: reply.user, hero: null, storySeen: true } });
+                return true;
+            } catch (err) {
+                errEl.textContent = err.message === 'Failed to fetch' ? "Can't reach the game server. Is it running?" : err.message;
+                return false;
+            } finally {
+                enter.disabled = false;
             }
         }
 
