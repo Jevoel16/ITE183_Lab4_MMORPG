@@ -6,11 +6,12 @@ const fs     = require('node:fs');
 const os     = require('node:os');
 const path   = require('node:path');
 
-const { loadConfig } = require('../server/config');
+const { loadConfig, modeFromArgs } = require('../server/config');
 const {
-    isAllowedPicture, profileToUser, signSession, verifySession, parseCookies, createStateStore,
+    isAllowedPicture, profileToUser, devUser, isSameOrigin,
+    signSession, verifySession, parseCookies, createStateStore, sessionFromRequest,
 } = require('../server/auth');
-const { createAccountStore } = require('../server/accounts');
+const { createAccountStore, migrateLegacyStore } = require('../server/accounts');
 const { AuthStatus, authTransition, firstScreen, checkSession } = require('../public/js/auth.js');
 
 const SECRET = 'x'.repeat(32);
@@ -123,9 +124,87 @@ test('firstScreen: story on a first visit, then hero creation, then the game', (
 
 test('checkSession maps 401 plus a sign-in reason to a notice', async () => {
     const fake = async url => url === '/api/me'
-        ? { ok: false, status: 401 }
+        ? { ok: false, status: 401, json: async () => ({ error: 'not signed in', mode: 'prod' }) }
         : { ok: true, json: async () => ['github'] };
     assert.deepEqual(await checkSession(fake, '?signin=denied'),
         { type: 'noSession', providers: ['github'], notice: 'Sign-in was cancelled.' });
     assert.equal((await checkSession(async () => { throw new Error('offline'); })).type, 'error');
+});
+
+// ─── Dev and prod modes ────────────────────────────────────────────────────────
+
+const PROD_ENV = { ...BASE, GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 'secret' };
+
+test('modeFromArgs: --dev selects dev, anything else prod', () => {
+    assert.equal(modeFromArgs(['--dev']), 'dev');
+    assert.equal(modeFromArgs([]), 'prod');
+    assert.equal(modeFromArgs(['--devx']), 'prod');
+});
+
+test('dev config needs no .env and keeps its cookie and data apart from prod', () => {
+    const dev = loadConfig({}, 'dev');
+    const prod = loadConfig(PROD_ENV, 'prod');
+    assert.equal(dev.mode, 'dev');
+    assert.deepEqual(dev.providers, {});
+    assert.notEqual(dev.cookieName, prod.cookieName);
+    assert.notEqual(dev.sessionSecret, prod.sessionSecret);
+    assert.match(dev.dataDir, /data[\\/]dev$/);
+    assert.match(prod.dataDir, /data[\\/]prod$/);
+    assert.throws(() => loadConfig({}, 'prod'), /BASE_URL, SESSION_SECRET/);
+});
+
+test('devUser keys the account by the hero name, ignoring case', () => {
+    assert.deepEqual(devUser('Kael'), { key: 'dev:kael', name: 'Kael', picture: null });
+    assert.equal(devUser('KAEL').key, devUser('kael').key);
+});
+
+test('a dev session is never accepted in prod, even with the same secret', () => {
+    const dev = loadConfig({}, 'dev');
+    const prod = { ...loadConfig(PROD_ENV, 'prod'), sessionSecret: dev.sessionSecret };
+    const header = `${dev.cookieName}=${signSession(dev.sessionSecret, devUser('Kael'))}`;
+    assert.equal(sessionFromRequest(dev, header).key, 'dev:kael');
+    assert.equal(sessionFromRequest(prod, header), null);
+});
+
+test('isSameOrigin: prod compares with BASE_URL, dev with the Host header', () => {
+    const prod = loadConfig(PROD_ENV, 'prod');
+    const dev = loadConfig({}, 'dev');
+    assert.equal(isSameOrigin(prod, { origin: 'http://localhost:3000' }), true);
+    assert.equal(isSameOrigin(prod, { origin: 'http://evil.example' }), false);
+    assert.equal(isSameOrigin(dev, { origin: 'http://192.168.1.5:3000', host: '192.168.1.5:3000' }), true);
+    assert.equal(isSameOrigin(dev, { origin: 'http://evil.example', host: '192.168.1.5:3000' }), false);
+    assert.equal(isSameOrigin(dev, { host: '192.168.1.5:3000' }), false);
+    assert.equal(isSameOrigin(dev, { origin: 'null', host: 'x' }), false);
+});
+
+test('migrateLegacyStore moves data/accounts.json to prod once, never over a prod file', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'etheryn-'));
+    const prodDir = path.join(root, 'prod');
+    assert.equal(migrateLegacyStore(root, prodDir), 'none');
+
+    fs.writeFileSync(path.join(root, 'accounts.json'), '{"google:1":{}}');
+    assert.equal(migrateLegacyStore(root, prodDir), 'moved');
+    assert.equal(fs.readFileSync(path.join(prodDir, 'accounts.json'), 'utf8'), '{"google:1":{}}');
+    assert.equal(fs.existsSync(path.join(root, 'accounts.json')), false);
+
+    fs.writeFileSync(path.join(root, 'accounts.json'), '{"github:2":{}}');
+    assert.equal(migrateLegacyStore(root, prodDir), 'conflict');
+    assert.equal(fs.readFileSync(path.join(prodDir, 'accounts.json'), 'utf8'), '{"google:1":{}}');
+});
+
+test('authTransition: a dev guest signs in on the page; other events keep it a guest', () => {
+    const guest = authTransition({ status: AuthStatus.CHECKING }, { type: 'guest' });
+    assert.deepEqual(guest, { status: AuthStatus.GUEST });
+    assert.equal(authTransition(guest, { type: 'retry' }), guest);
+    assert.equal(authTransition(guest, { type: 'session', me: {} }).status, AuthStatus.SIGNED_IN);
+});
+
+test('checkSession turns a dev-mode 401 into a guest, without asking for providers', async () => {
+    const asked = [];
+    const fake = async url => {
+        asked.push(url);
+        return { ok: false, status: 401, json: async () => ({ error: 'not signed in', mode: 'dev' }) };
+    };
+    assert.deepEqual(await checkSession(fake, ''), { type: 'guest' });
+    assert.deepEqual(asked, ['/api/me']);
 });

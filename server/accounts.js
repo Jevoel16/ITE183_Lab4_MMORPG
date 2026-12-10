@@ -4,7 +4,8 @@ const fs   = require('node:fs');
 const path = require('node:path');
 
 /**
- * Accounts live in one JSON file: { "<provider>:<id>": { user, hero, storySeen } }.
+ * Accounts live in one JSON file per mode: { "<key>": { user, hero, storySeen } },
+ * where key is "google:<id>"/"github:<id>" in prod and "dev:<name>" in dev.
  * Reads come from memory; every change rewrites the file through a temp file
  * and a rename, so a crash mid-write leaves the old file intact.
  */
@@ -37,4 +38,21 @@ function createAccountStore(file) {
     };
 }
 
-module.exports = { createAccountStore };
+/**
+ * Before dev and prod had their own folders, accounts lived in
+ * <dataRoot>/accounts.json. Those are OAuth accounts, so move the file to
+ * <prodDir>/accounts.json once. A file already in prodDir is never
+ * overwritten. Returns what happened: 'moved', 'conflict' or 'none'.
+ */
+function migrateLegacyStore(dataRoot, prodDir) {
+    const legacy = path.join(dataRoot, 'accounts.json');
+    const target = path.join(prodDir, 'accounts.json');
+    if (!fs.existsSync(legacy)) return 'none';
+    // Both exist: leave them alone rather than lose either
+    if (fs.existsSync(target)) return 'conflict';
+    fs.mkdirSync(prodDir, { recursive: true });
+    fs.renameSync(legacy, target);
+    return 'moved';
+}
+
+module.exports = { createAccountStore, migrateLegacyStore };

@@ -16,8 +16,8 @@ const http       = require('http');
 const express    = require('express');
 const { Server } = require('socket.io');
 
-const { loadConfig }         = require('./config');
-const { createAccountStore } = require('./accounts');
+const { loadConfig, modeFromArgs, DATA_ROOT } = require('./config');
+const { createAccountStore, migrateLegacyStore } = require('./accounts');
 const { createAuthRouter, sessionFromRequest } = require('./auth');
 
 const {
@@ -40,14 +40,23 @@ const {
 
 // ─── Config & Accounts ─────────────────────────────────────────────────────────
 
+// `npm run dev` passes --dev (no sign-in); `npm run prod` / `npm start` do not
+const MODE = modeFromArgs(process.argv.slice(2));
 let config;
 try {
-    config = loadConfig(process.env);
+    config = loadConfig(process.env, MODE);
 } catch (err) {
     console.error(`[CONFIG] ${err.message}. See .env.example and the README.`);
     process.exit(1);
 }
-const accounts = createAccountStore(path.join(__dirname, '..', 'data', 'accounts.json'));
+
+// Accounts from before the dev/prod split are OAuth accounts: move them to prod
+const legacy = migrateLegacyStore(DATA_ROOT, path.join(DATA_ROOT, 'prod'));
+if (legacy === 'moved') console.log('[DATA] Moved data/accounts.json to data/prod/accounts.json');
+if (legacy === 'conflict') console.warn('[DATA] data/accounts.json and data/prod/accounts.json both exist; using data/prod and leaving the old file alone');
+
+// Dev and prod players never share a file
+const accounts = createAccountStore(path.join(config.dataDir, 'accounts.json'));
 
 // ─── App & HTTP Server ─────────────────────────────────────────────────────────
 
@@ -88,7 +97,8 @@ app.get('/api/hero-options', (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-    console.log(`[Realms of Etheryn] Server running on http://localhost:${PORT}`);
+    console.log(`[Realms of Etheryn] Server running on http://localhost:${PORT} (${MODE} mode, data in ${path.relative(process.cwd(), config.dataDir)})`);
+    if (MODE === 'dev') console.log('[Realms of Etheryn] Dev mode: no sign-in, players are known by hero name. Never expose this to the internet.');
 });
 
 // ─── Tuning Constants ──────────────────────────────────────────────────────────
@@ -1179,9 +1189,9 @@ setInterval(() => {
 
 // ─── Socket.IO Connection ──────────────────────────────────────────────────────
 
-// Only signed-in browsers get a socket
+// Only signed-in browsers get a socket (dev: signed in by hero name)
 io.use((socket, next) => {
-    const user = sessionFromRequest(config.sessionSecret, socket.handshake.headers.cookie);
+    const user = sessionFromRequest(config, socket.handshake.headers.cookie);
     if (!user) return next(new Error('not signed in'));
     socket.data.user = user;
     next();

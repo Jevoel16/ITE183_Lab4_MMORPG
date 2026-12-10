@@ -3,7 +3,8 @@
 const crypto  = require('node:crypto');
 const express = require('express');
 
-const COOKIE_NAME   = 'etheryn_session';
+const { validateHero } = require('./hero');
+
 const SESSION_MS    = 60 * 60 * 1000;
 const STATE_MS      = 10 * 60 * 1000;
 
@@ -101,8 +102,29 @@ function createStateStore(now = () => Date.now()) {
     };
 }
 
-function sessionFromRequest(secret, cookieHeader) {
-    return verifySession(secret, parseCookies(cookieHeader)[COOKIE_NAME]);
+/** The signed-in user from a request's Cookie header, using the mode's cookie. */
+function sessionFromRequest(config, cookieHeader) {
+    return verifySession(config.sessionSecret, parseCookies(cookieHeader)[config.cookieName]);
+}
+
+/** Dev mode: the hero name is the username, case-insensitively. */
+function devUser(heroName) {
+    return { key: `dev:${heroName.toLowerCase()}`, name: heroName, picture: null };
+}
+
+/**
+ * Whether a state-changing request came from this site. Prod compares with
+ * BASE_URL; dev has none and is reached by LAN address, so it compares the
+ * Origin's host with the Host header.
+ */
+function isSameOrigin(config, headers) {
+    if (!headers.origin) return false;
+    if (config.baseUrl) return headers.origin === config.baseUrl;
+    try {
+        return new URL(headers.origin).host === headers.host;
+    } catch {
+        return false;
+    }
 }
 
 // ─── Routes ────────────────────────────────────────────────────────────────────
@@ -113,20 +135,23 @@ async function fetchJson(url, options) {
     return res.json();
 }
 
+/** Sets the signed session cookie for a user, or clears it when user is null. */
+function setSessionCookie(res, config, user) {
+    const flags = `Path=/; HttpOnly; SameSite=Lax${config.secureCookie ? '; Secure' : ''}`;
+    const value = user ? signSession(config.sessionSecret, user) : '';
+    const maxAge = user ? SESSION_MS / 1000 : 0;
+    res.setHeader('Set-Cookie', `${config.cookieName}=${value}; Max-Age=${maxAge}; ${flags}`);
+}
+
 /**
- * Same flow as the Lab 3 Jmeet server: /login/<provider> → provider →
- * /<provider>-callback → signed cookie → /. Failures come back as
- * /?signin=<reason> so the login screen can say what went wrong.
+ * Prod sign-in, the same flow as the Lab 3 Jmeet server: /login/<provider>
+ * → provider → /<provider>-callback → signed cookie → /. Failures come back
+ * as /?signin=<reason> so the login screen can say what went wrong.
  */
-function createAuthRouter({ config, accounts, onLogout }) {
-    const router = express.Router();
+function addOAuthRoutes(router, { config, accounts }) {
     const states = createStateStore();
-    const cookieFlags = `Path=/; HttpOnly; SameSite=Lax${config.secureCookie ? '; Secure' : ''}`;
 
-    router.get('/api/providers', (req, res) => {
-        res.json(Object.keys(config.providers));
-    });
-
+    // One login and one callback route per provider
     for (const [name, provider] of Object.entries(PROVIDERS)) {
         const keys = config.providers[name];
         const redirectUri = `${config.baseUrl}/${name}-callback`;
@@ -151,6 +176,7 @@ function createAuthRouter({ config, accounts, onLogout }) {
             }
             if (!req.query.code) return res.redirect('/?signin=denied');
 
+            // Trade the code for a token, then the token for the profile
             try {
                 const token = await fetchJson(provider.tokenUrl, {
                     method: 'POST',
@@ -176,8 +202,7 @@ function createAuthRouter({ config, accounts, onLogout }) {
                 if (!user) throw new Error('profile had no id');
 
                 accounts.upsertUser(user);
-                res.setHeader('Set-Cookie',
-                    `${COOKIE_NAME}=${signSession(config.sessionSecret, user)}; Max-Age=${SESSION_MS / 1000}; ${cookieFlags}`);
+                setSessionCookie(res, config, user);
                 res.redirect('/');
             } catch (err) {
                 console.error(`[AUTH] ${name} sign-in failed: ${err.message}`);
@@ -185,10 +210,44 @@ function createAuthRouter({ config, accounts, onLogout }) {
             }
         });
     }
+}
 
+/**
+ * Dev sign-in: the hero from the creation screen names the account. The
+ * whole hero is checked here so player:join cannot reject it afterwards.
+ * A name that already has a saved hero brings that hero back on join.
+ */
+function addDevLoginRoute(router, { config, accounts }) {
+    router.post('/api/dev-login', express.json({ limit: '4kb' }), (req, res) => {
+        if (!isSameOrigin(config, req.headers)) return res.status(403).json({ error: 'wrong origin' });
+        const result = validateHero(req.body ?? {});
+        if (result.error) return res.status(400).json({ error: result.error });
+
+        const user = devUser(result.hero.name);
+        accounts.upsertUser(user);
+        // The storybook comes before hero creation, so it was already read
+        accounts.setStorySeen(user.key);
+        setSessionCookie(res, config, user);
+        res.json({ user, restored: Boolean(accounts.get(user.key).hero) });
+    });
+}
+
+/** Sign-in routes for the config's mode, plus the routes both modes share. */
+function createAuthRouter({ config, accounts, onLogout }) {
+    const router = express.Router();
+
+    router.get('/api/providers', (req, res) => {
+        res.json(Object.keys(config.providers));
+    });
+
+    // Only one way in per mode
+    if (config.mode === 'dev') addDevLoginRoute(router, { config, accounts });
+    else addOAuthRoutes(router, { config, accounts });
+
+    // 401 carries the mode, so the page knows whether to show the login screen
     router.get('/api/me', (req, res) => {
-        const user = sessionFromRequest(config.sessionSecret, req.headers.cookie);
-        if (!user) return res.status(401).json({ error: 'not signed in' });
+        const user = sessionFromRequest(config, req.headers.cookie);
+        if (!user) return res.status(401).json({ error: 'not signed in', mode: config.mode });
         const account = accounts.get(user.key);
         res.json({
             user,
@@ -198,17 +257,17 @@ function createAuthRouter({ config, accounts, onLogout }) {
     });
 
     router.post('/api/story-seen', (req, res) => {
-        const user = sessionFromRequest(config.sessionSecret, req.headers.cookie);
+        const user = sessionFromRequest(config, req.headers.cookie);
         if (!user) return res.status(401).json({ error: 'not signed in' });
         accounts.setStorySeen(user.key);
         res.json({ ok: true });
     });
 
     router.post('/logout', (req, res) => {
-        if (req.headers.origin !== config.baseUrl) return res.status(403).json({ error: 'wrong origin' });
-        const user = sessionFromRequest(config.sessionSecret, req.headers.cookie);
+        if (!isSameOrigin(config, req.headers)) return res.status(403).json({ error: 'wrong origin' });
+        const user = sessionFromRequest(config, req.headers.cookie);
         if (user) onLogout(user.key);
-        res.setHeader('Set-Cookie', `${COOKIE_NAME}=; Max-Age=0; ${cookieFlags}`);
+        setSessionCookie(res, config, null);
         res.json({ ok: true });
     });
 
@@ -216,8 +275,7 @@ function createAuthRouter({ config, accounts, onLogout }) {
 }
 
 module.exports = {
-    COOKIE_NAME,
-    isAllowedPicture, profileToUser,
+    isAllowedPicture, profileToUser, devUser, isSameOrigin,
     signSession, verifySession, parseCookies, createStateStore, sessionFromRequest,
     createAuthRouter,
 };
