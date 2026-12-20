@@ -80,7 +80,8 @@ ITE183_Lab4_MMORPG/
     │   ├── game.js      Game loop, keyboard/mouse input, right-click move, auto-attack
     │   ├── network.js   Socket.IO client wrapper (all emit/on in one place)
     │   ├── sprites.js   Loads the class sprite sheets and recolours them per player
-    │   ├── renderer.js  Canvas drawing
+    │   ├── gl2d.js      WebGL2 drawing context (shaders, stencil fills, text textures)
+    │   ├── renderer.js  World, entities and effects, drawn through gl2d.js
     │   ├── ui.js        Panels, modals (NPC dialogue, shop, inspect), chat
     │   ├── audio.js     Sound effects
     │   ├── targeting.js Click-to-cast aim machine and target checks

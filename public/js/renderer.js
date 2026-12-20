@@ -1,6 +1,8 @@
 /**
  * Renderer — Realms of Etheryn
- * Handles all HTML5 Canvas drawing: world, NPCs, portals, players, monsters, effects.
+ * Draws the game: world, NPCs, portals, players, monsters, effects.
+ * Drawing goes through GL2D (public/js/gl2d.js), a WebGL2 context with the
+ * Canvas 2D calls used here, so the whole game canvas is rendered by WebGL2.
  *
  * Every room is a single horizontal ground line (room.groundY) that is
  * room.width px wide. The camera follows the local player horizontally and
@@ -17,7 +19,10 @@ const SKY_TOP = { market: '#2a1030', town: '#0d0520', forest: '#030308', deep: '
 class CanvasRenderer {
     constructor(canvas) {
         this.canvas = canvas;
-        this.ctx    = canvas.getContext('2d');
+        // WebGL2 when the browser has it; the plain 2D canvas only as a fallback
+        this.ctx    = GL2D.create(canvas) ?? canvas.getContext('2d');
+        this.usingWebGL = this.ctx instanceof GL2D;
+        console.log(`[Renderer] ${this.usingWebGL ? 'WebGL2' : 'Canvas 2D fallback (no WebGL2)'}`);
         this.camera = { x: 0, y: 0 };
 
         /** Distance in px from the ground line to the bottom of the canvas (room for the skill bar). */
