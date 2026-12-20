@@ -69,7 +69,7 @@ ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that
 | Server | Node.js 26.13.1, Express 4.22.3, Socket.IO 4.8.4 |
 | Sign-in | Google and GitHub OAuth 2.0 with `fetch` and `node:crypto` |
 | Storage | `data/dev/accounts.json` and `data/prod/accounts.json` |
-| Client | HTML, CSS and JavaScript, Canvas, WebRTC for voice |
+| Client | HTML, CSS and JavaScript, WebGL2 for the game view, WebRTC for voice |
 | Dev | nodemon 3.1.14, `node:test` |
 | Sprites | spritegen `.toml` specs rendered to PNG sheets |
 
@@ -87,7 +87,7 @@ flowchart LR
   B -.-> ST
 ```
 
-The server owns combat, rewards, quests, shops and room changes. Clients send their position and actions, and draw what the server broadcasts. Sign-in, routes, Socket.IO events and the file layout are in [docs/architecture.md](docs/architecture.md). The state machines are in [docs/state-machines.md](docs/state-machines.md).
+The server owns combat, rewards, quests, shops and room changes. Clients send their position and actions, and draw what the server broadcasts. Sign-in, routes, Socket.IO events and the file layout are in [docs/architecture.md](docs/architecture.md). The state machines are in [docs/state-machines.md](docs/state-machines.md). How the game view is drawn with WebGL2 is in [docs/rendering.md](docs/rendering.md).
 
 ## Getting Started
 
@@ -157,7 +157,7 @@ Classes, rooms, quests, arena rules, voice chat and the full controls table are 
 ```
 ITE183_Lab4_MMORPG/
 ├── data/      dev/ and prod/ accounts.json, created at run time (not in git)
-├── docs/      architecture, gameplay, sprites, state machines, README images (images/)
+├── docs/      architecture, gameplay, rendering, sprites, state machines, README images (images/)
 ├── public/    page, client scripts (js/) and sprite sheets (sprites/)
 ├── server/    Express + Socket.IO server, sign-in, parties, matches, game data
 └── test/      node:test unit tests
