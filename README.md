@@ -60,7 +60,8 @@ ITE183 Laboratory Activity 4. A real-time multiplayer 2D side-scrolling RPG that
 - A two-quest chain from Seraphel, plus three shops for weapons, armor and potions
 - Parties of up to 4 with voice chat between members
 - Arena matches between parties, from 1v1 up to 4v4
-- Right-click to move and attack, and click a target to cast a skill
+- Right-click to move and attack, and click a target to cast a skill. On a phone, tap instead and hold the on-screen arrows to walk
+- One command puts the game online through a Cloudflare tunnel, so friends can join from anywhere
 
 ## Tech Stack
 
@@ -116,6 +117,17 @@ To test multiplayer in dev, open a second (private) window and make a hero with 
 
 Saves from before the dev/prod split (`data/accounts.json`) move to `data/prod/accounts.json` on the first start.
 
+### Playing online
+
+With [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) installed, one command opens a Cloudflare quick tunnel to port 3000, prints a `https://…trycloudflare.com` address (copied on Windows) and starts the server:
+
+```bash
+npm run online:dev     # dev mode: players join with a hero name
+npm run online         # prod mode: Google / GitHub sign-in
+```
+
+The address changes every run. In prod, add the printed `/google-callback` and `/github-callback` URLs to your OAuth apps each time; `BASE_URL` is set to the tunnel address for that run, so `.env` stays as it is. In dev, anyone with the link can join as any hero name, so share it only with your group and stop it with Ctrl+C when you're done. On Linux or macOS, use `online:linux` and `online:dev:linux`.
+
 ## Configuration
 
 Prod settings live in `.env`, copied from [.env.example](.env.example). A provider with no keys is hidden on the login screen. If you change `PORT`, change `BASE_URL` and the callback URLs to match.
@@ -149,7 +161,9 @@ Prod settings live in `.env`, copied from [.env.example](.env.example). A provid
 4. Left-click another player to invite them to your party, then press **Join voice**.
 5. Left-click a player and choose **Challenge** to fight their party in The Ashen Arena.
 
-Classes, rooms, quests, arena rules, voice chat and the full controls table are in [docs/gameplay.md](docs/gameplay.md). How the sprites are made and recoloured is in [docs/sprites.md](docs/sprites.md).
+On a phone or tablet, tap where you would right-click, hold ◀ ▶ to walk, and open the bag, quests, stats and chat from the buttons on the right.
+
+Classes, rooms, quests, arena rules, voice chat and the full controls table (keyboard and touch) are in [docs/gameplay.md](docs/gameplay.md). How the sprites are made and recoloured is in [docs/sprites.md](docs/sprites.md).
 
 <details>
 <summary><b>Project structure</b></summary>
@@ -173,6 +187,9 @@ ITE183_Lab4_MMORPG/
 | `npm run dev` | Dev mode: no sign-in, players by hero name, `data/dev/`, restarts with nodemon on every save |
 | `npm run prod` | Prod mode: Google/GitHub sign-in from `.env`, players by provider id, `data/prod/` |
 | `npm start` | Same as `npm run prod` (what hosting platforms run) |
+| `npm run online` | Prod mode behind a Cloudflare quick tunnel, `BASE_URL` set to the tunnel address |
+| `npm run online:dev` | Dev mode behind a Cloudflare quick tunnel, for group sessions |
+| `npm run online:linux`, `online:dev:linux` | The same on Linux and macOS |
 | `npm test` | Runs the unit tests |
 
 </details>
