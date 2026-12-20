@@ -198,13 +198,26 @@ class GameController {
             this._handleWorldClick(this._eventToWorld(e, canvas), e);
         });
 
-        // Left click: cast the aimed skill on a target, or open a player's menu
+        // Left click: cast the aimed skill on a target, or open a player's menu.
+        // A tap on a touch screen moves / talks / attacks like a right-click.
+        canvas.addEventListener('pointerdown', e => { this._pointerType = e.pointerType; });
         canvas.addEventListener('click', e => {
             UI.hidePlayerMenu();
             const world = this._eventToWorld(e, canvas);
-            if (this.state.aim.status === AimStatus.AIMING) { this._confirmAim(world); return; }
-            const hit = this._hitTest(world);
-            if (hit?.kind === 'player') this._openPlayerMenu(hit, e);
+            const aiming = this.state.aim.status === AimStatus.AIMING;
+            switch (canvasClickAction(aiming, e.pointerType || this._pointerType)) {
+                case 'confirm':
+                    this._confirmAim(world);
+                    break;
+                case 'world':
+                    this._handleWorldClick(world, e);
+                    break;
+                case 'select': {
+                    const hit = this._hitTest(world);
+                    if (hit?.kind === 'player') this._openPlayerMenu(hit, e);
+                    break;
+                }
+            }
         });
 
         // Hover highlight; while aiming only valid targets light up
@@ -229,6 +242,45 @@ class GameController {
         document.getElementById('slot-g').addEventListener('click', () => this.usePotion('mana_potion'));
         document.getElementById('chat-send').addEventListener('click', () =>
             this._sendChatMessage(document.getElementById('chat-input')));
+        this._bindTouch();
+    }
+
+    /** On-screen controls for touch screens: hold-to-walk arrows and panel buttons. */
+    _bindTouch() {
+        // Holding an arrow counts as holding A or D
+        document.querySelectorAll('.touch-walk').forEach(btn => {
+            const key = btn.dataset.key;
+            const release = () => this._keys.delete(key);
+            btn.addEventListener('pointerdown', e => {
+                e.preventDefault();
+                this._keys.add(key);
+                // Keeps the press if the thumb slides off the button; fails for pointers the browser no longer tracks
+                try { btn.setPointerCapture(e.pointerId); } catch { /* the press still counts */ }
+            });
+            btn.addEventListener('pointerup', release);
+            btn.addEventListener('pointercancel', release);
+            btn.addEventListener('lostpointercapture', release);
+            btn.addEventListener('contextmenu', e => e.preventDefault());
+        });
+
+        // Chat is hidden on phones until opened; it and the panels take turns, since both don't fit
+        const wrap = document.getElementById('canvas-wrap');
+        const chatBtn = document.getElementById('touch-chat');
+        const setChat = open => {
+            wrap.classList.toggle('chat-open', open);
+            chatBtn.setAttribute('aria-pressed', String(open));
+        };
+        document.querySelectorAll('#touch-menu [data-panel]').forEach(btn =>
+            btn.addEventListener('click', () => {
+                setChat(false);
+                UI.togglePanel(btn.dataset.panel);
+            }));
+        chatBtn.addEventListener('click', () => {
+            const open = !wrap.classList.contains('chat-open');
+            if (open) UI.closePanel();
+            setChat(open);
+            if (open) document.getElementById('chat-input').focus();
+        });
     }
 
     _eventToWorld(e, canvas) {
@@ -951,7 +1003,9 @@ class GameController {
             UI.refreshPanel();
 
             if (firstJoin) {
-                UI.addChatMessage(null, '', '⚔ Welcome to Realms of Etheryn! Click to move, click things to interact.', true);
+                UI.addChatMessage(null, '', matchMedia('(pointer: coarse)').matches
+                    ? '⚔ Welcome to Realms of Etheryn! Tap to move, talk and attack. Hold ◀ ▶ to walk.'
+                    : '⚔ Welcome to Realms of Etheryn! Click to move, click things to interact.', true);
                 UI.addChatMessage(null, '', 'Talk to Seraphel (!) for a quest. The Market is to the west.', true);
             }
             UI.announceMap(S.room);

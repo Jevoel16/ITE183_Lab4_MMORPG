@@ -2,7 +2,22 @@
 
 const test   = require('node:test');
 const assert = require('node:assert/strict');
-const { AimStatus, NOT_AIMING, aimTransition, targetError } = require('../public/js/targeting.js');
+const { AimStatus, NOT_AIMING, aimTransition, targetError, canvasClickAction } = require('../public/js/targeting.js');
+
+test('canvasClickAction: a touch or pen tap acts like a right-click', () => {
+    assert.equal(canvasClickAction(false, 'touch'), 'world');
+    assert.equal(canvasClickAction(false, 'pen'), 'world');
+});
+
+test('canvasClickAction: a mouse click only selects players', () => {
+    assert.equal(canvasClickAction(false, 'mouse'), 'select');
+    assert.equal(canvasClickAction(false, undefined), 'select');
+});
+
+test('canvasClickAction: while aiming, any click or tap casts', () => {
+    assert.equal(canvasClickAction(true, 'mouse'), 'confirm');
+    assert.equal(canvasClickAction(true, 'touch'), 'confirm');
+});
 
 const aiming = i => ({ status: AimStatus.AIMING, skillIndex: i });
 const CTX = { enemyIds: ['rival'], blockedIds: ['busy'] };

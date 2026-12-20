@@ -100,4 +100,15 @@ Browsers only allow the microphone on `https://` pages or `localhost`, so voice 
 | Enter | Focus chat (Enter again sends) |
 | Esc | Leave chat, close panels, cancel the current action |
 
+On phones and tablets (any touch screen):
+
+| Input | Action |
+|---|---|
+| Tap | What right-click does: walk, attack, talk, use a portal; tap a player for their menu |
+| Hold ◀ / ▶ | Move |
+| Tap a skill or potion | Same as its key; tap a target while aiming to cast |
+| Bag / Quests / Stats / Chat | Open that panel or the chat (one at a time) |
+
+Screens narrower than 700px or shorter than 500px get a compact top bar and skill bar, and the keyboard hints are hidden. The tap rule is `canvasClickAction` in `public/js/targeting.js`.
+
 While a skill is aimed, its slot is outlined, a dashed ring on the ground shows its range, and only valid targets light up on hover. Enemy skills take live monsters or players on the other side of your arena match. Heals take any standing player on your side, yourself included. Revive takes only fallen players. The aim machine and the target check live in `public/js/targeting.js`.

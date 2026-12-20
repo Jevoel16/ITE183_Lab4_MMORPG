@@ -910,6 +910,76 @@
         }
         .skill-slot.on-cooldown .skill-cooldown { display: flex; }
 
+        /* ------- TOUCH CONTROLS (phones and tablets) ------- */
+        #touch-pad, #touch-menu { display: none; }
+        @media (pointer: coarse) {
+            #game-canvas { touch-action: manipulation; }
+            #hotkey-hints { display: none; }
+
+            #touch-pad {
+                position: absolute; left: 0; right: 0; bottom: 104px; z-index: 6;
+                display: flex; justify-content: space-between; padding: 0 12px;
+                pointer-events: none;
+            }
+            .touch-walk {
+                width: 64px; height: 64px;
+                font-size: 1.6rem; color: var(--gold-light);
+                background: rgba(5,3,15,0.7); border: 2px solid var(--panel-border); border-radius: 50%;
+                pointer-events: auto; touch-action: none;
+                user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+            }
+            .touch-walk:active { border-color: var(--gold); background: rgba(201,168,76,0.2); }
+
+            #touch-menu {
+                position: absolute; top: 8px; right: 8px; z-index: 7;
+                display: flex; flex-direction: column; gap: 6px;
+            }
+            #touch-menu button {
+                min-width: 64px; min-height: 44px; padding: 0 0.6rem;
+                font-family: 'Cinzel', serif; font-size: 0.75rem;
+                color: var(--text-light); background: rgba(5,3,15,0.8);
+                border: 1px solid var(--panel-border); border-radius: 6px;
+            }
+            #touch-menu button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-light); }
+
+            /* Chat stays out of the way until the Chat button opens it */
+            #chat-box { display: none; }
+            #canvas-wrap.chat-open #chat-box {
+                display: flex; top: 8px; left: 8px; right: 84px; width: auto; max-width: none;
+                pointer-events: auto; background: rgba(5,3,12,0.85);
+            }
+            #canvas-wrap.chat-open #chat-messages { overflow-y: auto; }
+            #side-panel { right: 84px; bottom: 120px; max-width: calc(100% - 92px); }
+            #canvas-wrap.panel-open #chat-box { right: 84px; }
+            .skill-slot:hover { transform: none; }
+        }
+
+        /* ------- SMALL SCREENS (phones, portrait or landscape) ------- */
+        @media (max-width: 700px), (max-height: 500px) {
+            #hud-top { height: 72px; }
+            #player-avatar, #zone-name, #minimap-container, #xp-text, #xp-bar-bg, #hotkey-hints { display: none; }
+            #player-details { min-width: 0; gap: 0.15rem; }
+            #player-name-display { font-size: 0.9rem; }
+            #player-class-level { font-size: 0.68rem; letter-spacing: 0.05em; }
+            .hud-bar-bg { width: 110px; height: 9px; }
+            .hud-bar-val { min-width: 0; font-size: 0.68rem; }
+
+            /* Story and Sign out move up into the top bar, clear of the controls */
+            #signout-btn, #story-btn { top: 14px; bottom: auto; min-height: 44px; padding: 0 0.55rem; font-size: 0.68rem; z-index: 11; }
+            #story-btn { right: 5.6rem; }
+
+            #skill-bar { gap: 4px; bottom: 8px; }
+            .skill-cell.potion-cell { margin-left: 0; }
+            .skill-slot { width: 46px; height: 46px; border-radius: 6px; }
+            .skill-slot .skill-icon { font-size: 1.35rem; }
+            .skill-slot .skill-key { font-size: 0.6rem; top: 1px; left: 4px; }
+            .skill-label { display: none; }
+            #touch-pad { bottom: 72px; }
+
+            #canvas-wrap #map-announce .ma-title, #canvas-wrap #level-announce .ma-title { font-size: clamp(1.2rem, 7vw, 1.8rem); }
+            #party-panel { width: 180px; font-size: 0.72rem; }
+        }
+
         /* ------- MAP ANNOUNCEMENT TITLE (sky) ------- */
         #map-announce {
             position: absolute;
@@ -1732,6 +1802,18 @@
                         <span class="potion-count" id="count-g">×0</span>
                     </div>
                 </div>
+
+                <!-- Touch screens only: hold-to-walk arrows and panel buttons -->
+                <div id="touch-pad">
+                    <button type="button" class="touch-walk" data-key="a" aria-label="Walk left">◀</button>
+                    <button type="button" class="touch-walk" data-key="d" aria-label="Walk right">▶</button>
+                </div>
+                <nav id="touch-menu" aria-label="Panels">
+                    <button type="button" data-panel="inventory">Bag</button>
+                    <button type="button" data-panel="quests">Quests</button>
+                    <button type="button" data-panel="stats">Stats</button>
+                    <button type="button" id="touch-chat" aria-pressed="false">Chat</button>
+                </nav>
             </div>
 
         </div>

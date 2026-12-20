@@ -51,4 +51,14 @@ function targetError(skill, hit, ctx) {
     return wantDowned ? 'Pick a fallen ally.' : 'Pick an ally.';
 }
 
-if (typeof module !== 'undefined') module.exports = { AimStatus, NOT_AIMING, aimTransition, targetError };
+/**
+ * What a left-click or tap on the game canvas does. Phones have no right
+ * button, so a touch or pen tap does what a right-click does on desktop.
+ * @returns {'confirm'|'select'|'world'}
+ */
+function canvasClickAction(aiming, pointerType) {
+    if (aiming) return 'confirm';
+    return pointerType === 'touch' || pointerType === 'pen' ? 'world' : 'select';
+}
+
+if (typeof module !== 'undefined') module.exports = { AimStatus, NOT_AIMING, aimTransition, targetError, canvasClickAction };
