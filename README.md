@@ -92,7 +92,7 @@ The server owns combat, rewards, quests, shops and room changes. Clients send th
 
 ## Getting Started
 
-You need Node.js 22.9 or newer (for `--env-file-if-exists`) and npm. Prod mode also needs a Google or GitHub OAuth app (see [Configuration](#configuration)).
+You need Node.js 22.9 or newer (for `--env-file-if-exists`) and npm. Sign-in with Google or GitHub needs an OAuth app (see [Setting up OAuth](#setting-up-oauth)), and online play needs [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
 
 ```bash
 git clone https://github.com/MirkoLouis/ITE183_Lab4_MMORPG.git
@@ -101,36 +101,35 @@ npm install
 npm run dev            # http://localhost:3000, no sign-in, restarts on save
 ```
 
-There are two ways to run the server, and each keeps its own players:
+The game runs in one of three ways. `local` and `online` both use Google / GitHub sign-in and share the same saved heroes:
 
-| | `npm run dev` | `npm run prod` |
-|---|---|---|
-| Sign-in | None: storybook, hero creation, then the game | Google or GitHub |
-| Player known by | Hero name (`dev:<name>`, any case) | Provider id (`google:<id>`, `github:<id>`) |
-| Saved to | `data/dev/accounts.json` | `data/prod/accounts.json` |
-| Needs `.env` | No (`PORT` is read if present) | Yes: `cp .env.example .env`, then fill in the Local block |
-| Restarts on save | Yes (nodemon) | No |
+| | `npm run dev` | `npm run local` | `npm run online` |
+|---|---|---|---|
+| Who can join | Players on this laptop or your network | Players on this laptop | Anyone with the link |
+| Address | `http://localhost:3000` | `http://localhost:3000` | `https://<random>.trycloudflare.com`, new each run |
+| Sign-in | None: storybook, hero creation, then the game | Google or GitHub | Google or GitHub |
+| Player known by | Hero name (`dev:<name>`, any case) | Provider id (`google:<id>`, `github:<id>`) | Provider id |
+| Saved to | `data/dev/accounts.json` | `data/prod/accounts.json` | `data/prod/accounts.json` |
+| Needs `.env` | No (`PORT` is read if present) | Yes (keys and `SESSION_SECRET`) | Yes (keys and `SESSION_SECRET`) |
+| Restarts on save | Yes (nodemon) | No | No |
 
-A hero named Kael in dev and a hero named Kael in prod are different heroes. In dev, typing a name that already has a saved hero brings that hero back, so anyone who can reach the server can play as anyone: never expose dev mode to the internet.
+`npm run local` and `npm run online` set `BASE_URL` themselves (to `http://localhost:3000` or the tunnel address), so you never edit it when switching between them. `npm run prod` (and `npm start`) use `BASE_URL` from `.env` as it is, for hosting the game on a server with a fixed address.
 
-To test multiplayer in dev, open a second (private) window and make a hero with a different name. In prod, sign in with a different account in the second window (for example GitHub in a normal window and Google in a private one). Prod stops at start-up and names the missing setting if `.env` is incomplete.
+A hero named Kael in dev and a hero named Kael in local / online are different heroes. In dev, typing a name that already has a saved hero brings that hero back, so anyone who can reach the server can play as anyone. Share a dev link (`npm run online:dev`) only with your group, and use `local` or `online` when sign-in matters.
+
+To test multiplayer in dev, open a second (private) window and make a hero with a different name. With sign-in, use a different account in the second window (for example GitHub in a normal window and Google in a private one). `local`, `online` and `prod` stop at start-up and name the missing setting if `.env` is incomplete.
 
 Saves from before the dev/prod split (`data/accounts.json`) move to `data/prod/accounts.json` on the first start.
 
 ### Playing online
 
-With [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) installed, one command opens a Cloudflare quick tunnel to port 3000, prints a `https://…trycloudflare.com` address (copied on Windows) and starts the server:
+`npm run online` opens a Cloudflare quick tunnel to port 3000, prints a `https://…trycloudflare.com` address (copied on Windows) and the two callback URLs, then starts the server with sign-in. Players open that address from any network. The address changes every run, so update your OAuth apps before players sign in (see [On a Cloudflare address](#on-a-cloudflare-address)). Ctrl+C stops the tunnel and the server.
 
-```bash
-npm run online:dev     # dev mode: players join with a hero name
-npm run online         # prod mode: Google / GitHub sign-in
-```
-
-The address changes every run. In prod, add the printed `/google-callback` and `/github-callback` URLs to your OAuth apps each time; `BASE_URL` is set to the tunnel address for that run, so `.env` stays as it is. In dev, anyone with the link can join as any hero name, so share it only with your group and stop it with Ctrl+C when you're done. On Linux or macOS, use `online:linux` and `online:dev:linux`.
+`npm run online:dev` does the same without sign-in, for a quick group session. Anyone with that link can join as any hero name, so share it only with your group and stop it when you're done. On Linux or macOS, use `online:linux` and `online:dev:linux`.
 
 ## Configuration
 
-Prod settings live in `.env`, copied from [.env.example](.env.example). A provider with no keys is hidden on the login screen. If you change `PORT`, change `BASE_URL` and the callback URLs to match.
+Sign-in settings live in `.env`, copied from [.env.example](.env.example) (`cp .env.example .env`). A provider with no keys is hidden on the login screen. If you change `PORT`, change the callback URLs to match.
 
 <details>
 <summary><b>Environment variables</b></summary>
@@ -138,20 +137,42 @@ Prod settings live in `.env`, copied from [.env.example](.env.example). A provid
 | Variable | What it is |
 |---|---|
 | `PORT` | Port the server listens on (3000) |
-| `BASE_URL` | Address players open, used for the OAuth callbacks and the logout `Origin` check |
+| `BASE_URL` | Address players open, used for the OAuth callbacks and the logout `Origin` check. Only `npm run prod` reads it; `local` and `online` set it themselves |
 | `SESSION_SECRET` | Random string of 32 or more characters that signs the session cookie |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth app |
 
 </details>
 
-<details>
-<summary><b>Creating the OAuth apps</b></summary>
+### Setting up OAuth
 
-- **GitHub:** Settings → Developer settings → OAuth Apps → New OAuth App. Homepage `http://localhost:3000`, callback `http://localhost:3000/github-callback`.
-- **Google:** Google Cloud console → APIs & Services → Credentials → Create OAuth client ID (Web application). Authorised redirect URI `http://localhost:3000/google-callback`.
+Create the apps once, put their keys in `.env`, and both `npm run local` and `npm run online` use the same keys. Only the callback URLs change between the two.
 
-</details>
+**GitHub**
+
+1. GitHub → Settings → Developer settings → OAuth Apps → New OAuth App.
+2. Homepage URL `http://localhost:3000`, authorization callback URL `http://localhost:3000/github-callback`.
+3. Copy the Client ID into `GITHUB_CLIENT_ID`, generate a client secret and copy it into `GITHUB_CLIENT_SECRET`.
+
+**Google**
+
+1. Google Cloud console → APIs & Services → OAuth consent screen. Pick External, fill in the app name and your email, and keep it in Testing.
+2. Under Test users, add the Gmail address of everyone who will play. While the app is in Testing, Google blocks any account not on this list.
+3. APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+4. Under Authorised redirect URIs, add `http://localhost:3000/google-callback`.
+5. Copy the client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+Then set `SESSION_SECRET` to a random string of 32 or more characters, for example the output of `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+
+#### On a Cloudflare address
+
+Each `npm run online` gets a new `https://<random>.trycloudflare.com` address, and both providers only send players back to callback URLs they know. After the script prints the address, and before anyone signs in:
+
+1. **GitHub:** open your OAuth app and change the authorization callback URL to the printed `https://<random>.trycloudflare.com/github-callback`, and the homepage URL to the address. A GitHub OAuth app has only one callback URL, so set it back to `http://localhost:3000/github-callback` before you use `npm run local` again.
+2. **Google:** open your OAuth client and add the printed `https://<random>.trycloudflare.com/google-callback` as another authorised redirect URI. Keep the localhost one, so both modes work. Google can take a few minutes to apply the change; remove old tunnel URIs now and then.
+3. Share the address. Players sign in with GitHub, or with a Google account on the Test users list.
+
+If the provider shows a redirect URI error, or the game says *Couldn't finish signing in with the provider*, the callback URL in the app doesn't match the current tunnel address. Check that it matches what `npm run online` printed, character for character. Players must also open the tunnel address itself, not `localhost`, or the game says *That sign-in took too long*.
 
 ## Usage
 
@@ -185,9 +206,10 @@ ITE183_Lab4_MMORPG/
 | Script | What it does |
 |---|---|
 | `npm run dev` | Dev mode: no sign-in, players by hero name, `data/dev/`, restarts with nodemon on every save |
-| `npm run prod` | Prod mode: Google/GitHub sign-in from `.env`, players by provider id, `data/prod/` |
+| `npm run local` | Google/GitHub sign-in on `http://localhost:3000` (sets `BASE_URL` itself), players by provider id, `data/prod/` |
+| `npm run prod` | Same sign-in, but uses `BASE_URL` from `.env` as it is (for a server with a fixed address) |
 | `npm start` | Same as `npm run prod` (what hosting platforms run) |
-| `npm run online` | Prod mode behind a Cloudflare quick tunnel, `BASE_URL` set to the tunnel address |
+| `npm run online` | Google/GitHub sign-in behind a Cloudflare quick tunnel, `BASE_URL` set to the tunnel address |
 | `npm run online:dev` | Dev mode behind a Cloudflare quick tunnel, for group sessions |
 | `npm run online:linux`, `online:dev:linux` | The same on Linux and macOS |
 | `npm test` | Runs the unit tests |
